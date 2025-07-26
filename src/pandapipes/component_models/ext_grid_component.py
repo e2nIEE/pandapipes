@@ -10,6 +10,7 @@ from pandapipes.component_models.component_toolbox import build_pit_entries, get
 from pandapipes.pf.pipeflow_setup import get_lookup
 from pandapipes.idx_node import IdxNode
 from pandapipes.pf.system_index import ComponentEquations, EqWriteMode, PitEntries, PitWriteMode, HydVarEq, ThermVarEq
+from pandapipes.enums import SimMode
 
 try:
     import pandaplan.core.pplog as logging
@@ -269,7 +270,7 @@ class ExtGrid(NodeElementComponent):
         return ["mdot_kg_per_s"], True
 
     @classmethod
-    def extract_results(cls, net, options, branch_results, mode):
+    def extract_results(cls, net, options, branch_results, sim_mode: SimMode):
         """Function that extracts certain results.
 
         :param branch_results:

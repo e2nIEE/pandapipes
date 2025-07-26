@@ -26,6 +26,7 @@ from pandapipes.pf.system_index import (
     ComponentEquations, HydVarEq, PitEntries, PitWriteMode,
 )
 from pandapipes.properties.fluids import get_fluid
+from pandapipes.enums import SimMode
 
 
 class PressureControlComponent(BranchWOInternalsComponent):
@@ -204,11 +205,11 @@ class PressureControlComponent(BranchWOInternalsComponent):
         register_node_thermal_equation(sys_idx, registry, branch_idx, tn, dfnt_dt, dfnt_dtout, fnt)
 
     @classmethod
-    def extract_results(cls, net, options, branch_results, mode):
+    def extract_results(cls, net, options, branch_results, sim_mode: SimMode):
         required_results_hyd, required_results_ht = standard_branch_wo_internals_result_lookup(net)
 
         extract_branch_results_without_internals(net, branch_results, required_results_hyd,
-                                                 required_results_ht, cls.table_name(), mode)
+                                                 required_results_ht, cls.table_name(), sim_mode)
 
         res_table = net["res_" + cls.table_name()]
         f, t = get_lookup(net, "branch", "from_to")[cls.table_name()]

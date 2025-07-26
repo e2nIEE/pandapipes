@@ -11,6 +11,7 @@ from pandapipes.pf.internals_toolbox import _sum_by_group
 from pandapipes.pf.pipeflow_setup import get_lookup, get_net_option
 from pandapipes.pf.system_index import PitEntries, PitWriteMode, ComponentEquations, HydVarEq
 from pandapipes.pf.derivative_calculation import calculate_load_hydraulic
+from pandapipes.enums import SimMode
 
 
 class ConstFlow(NodeElementComponent):
@@ -128,7 +129,7 @@ class ConstFlow(NodeElementComponent):
         return ["mdot_kg_per_s"], True
 
     @classmethod
-    def extract_results(cls, net, options, branch_results, mode):
+    def extract_results(cls, net, options, branch_results, sim_mode: SimMode):
         """Function that extracts certain results.
 
         :param mode:

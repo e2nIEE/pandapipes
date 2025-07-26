@@ -9,6 +9,7 @@ from pandapipes.component_models.component_toolbox import build_pit_entries
 from pandapipes.idx_branch import IdxBranch
 from pandapipes.pf.pipeflow_setup import add_table_lookup, get_net_option, get_lookup
 from pandapipes.pf.system_index import PitEntries
+from pandapipes.enums import SimMode
 
 try:
     import pandaplan.core.pplog as logging
@@ -110,7 +111,7 @@ class BranchWOInternalsComponent(BranchComponent):
         raise NotImplementedError
 
     @classmethod
-    def extract_results(cls, net, options, branch_results, mode):
+    def extract_results(cls, net, options, branch_results, sim_mode: SimMode):
         raise NotImplementedError
 
     @classmethod

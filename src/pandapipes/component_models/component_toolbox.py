@@ -9,6 +9,7 @@ import pandas as pd
 from pandapipes import get_fluid
 from pandapipes.constants import NORMAL_PRESSURE, TEMP_GRADIENT_KPM, AVG_TEMPERATURE_K, \
     HEIGHT_EXPONENT
+from pandapipes.enums import PhysDomain
 from pandapipes.idx_branch import IdxBranch
 from pandapipes.idx_node import IdxNode
 from pandapipes.pf.pipeflow_setup import get_lookup, get_net_option
@@ -396,7 +397,7 @@ def standard_branch_wo_internals_result_lookup(net):
     return required_results_hyd, required_results_ht
 
 
-def get_component_array(net, component_name, component_type="branch", mode='hydraulics', only_active=True):  # pylint: disable=unused-argument
+def get_component_array(net, component_name, component_type="branch", domain: PhysDomain = PhysDomain.HYD, only_active=True):  # pylint: disable=unused-argument
     """Returns the internal array of a component.
 
     :param net: The pandapipes network
@@ -408,10 +409,10 @@ def get_component_array(net, component_name, component_type="branch", mode='hydr
         :func:`~pandapipes.pf.pipeflow_setup.reduce_pit`), which already resolves the component's
         type on its own.
     :type component_type: str, default "branch"
-    :param mode: Kept for API compatibility; ``net["_active_pit"]`` always reflects whichever mode
-        ``reduce_pit`` was last called with, and every caller only requests entries for that same
-        mode, so this no longer needs to be applied here.
-    :type mode: str, default "hydraulics"
+    :param domain: Kept for API compatibility; ``net["_active_pit"]`` always reflects whichever
+        domain ``reduce_pit`` was last called with, and every caller only requests entries for that
+        same domain, so this no longer needs to be applied here.
+    :type domain: PhysDomain, default PhysDomain.HYD
     :param only_active: If True, only return entries of active elements (included in _active_pit)
     :type only_active: bool
     :return: component_array - internal array of the component, row-aligned with

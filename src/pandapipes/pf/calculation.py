@@ -17,6 +17,7 @@ from pandapipes.pf.pipeflow_setup import (
 from pandapipes.pf.result_extraction import (
     extract_results_active_pit_hydraulics, extract_results_active_pit_heat_transfer
 )
+from pandapipes.enums import SimMode, PhysDomain
 try:
     import pandaplan.core.pplog as logging
 except ImportError:
@@ -205,7 +206,7 @@ class Calculation:
 class HydraulicCalculation(Calculation):
     """Newton-Raphson solve for pressure/mdot (see :func:`solve_hydraulics`)."""
 
-    MODE = 'hydraulics'
+    MODE = SimMode.HYD
     ITER = 'max_iter_hyd'
     VARS = ['mdot', 'p', 'mdotslack']
     TOLS = ['tol_m', 'tol_p', 'tol_m']
@@ -218,7 +219,7 @@ class HydraulicCalculation(Calculation):
     def prepare(self, net):
         net["_lookups"]["node_active_hydraulics"], net["_lookups"]["branch_active_hydraulics"] = \
             identify_active_nodes_branches(net, hydraulic_slack_mask(net))
-        reduce_pit(net, "hydraulics")
+        reduce_pit(net, PhysDomain.HYD)
 
     def solve_step(self, net):
         return solve_hydraulics(net)
@@ -244,7 +245,7 @@ class HydraulicCalculation(Calculation):
 class ThermalCalculation(Calculation):
     """Newton-Raphson solve for branch outlet / node temperature (see :func:`solve_temperature`)."""
 
-    MODE = 'heat'
+    MODE = SimMode.HEAT
     ITER = 'max_iter_therm'
     VARS = ['Tout', 'T']
     TOLS = ['tol_T', 'tol_T']
@@ -267,7 +268,7 @@ class ThermalCalculation(Calculation):
 
         net["_lookups"]["node_active_heat_transfer"], net["_lookups"]["branch_active_heat_transfer"] = \
             identify_active_nodes_branches(net, heat_transfer_slack_mask(net), nodes_hyd, branches_hyd)
-        reduce_pit(net, "heat_transfer")
+        reduce_pit(net, PhysDomain.HEAT)
 
     def solve_step(self, net):
         return solve_temperature(net)
@@ -293,7 +294,7 @@ class ThermalCalculation(Calculation):
 class BidirectionalCalculation(Calculation):
     """Newton-Raphson solve alternating hydraulics and heat transfer (see :func:`solve_bidirectional`)."""
 
-    MODE = 'bidirectional'
+    MODE = SimMode.BIDIR
     ITER = 'max_iter_bidirect'
     # solve_bidirectional() concatenates solve_hydraulics()'s 3 pairs (mdot, p, mdotslack) with
     # solve_temperature()'s 2 pairs (Tout, T) - VARS/TOLS/PITS/COLS/filtered must list all 5 in
@@ -332,11 +333,11 @@ class BidirectionalCalculation(Calculation):
         pass  # solve_bidirectional() already extracts both results every iteration
 
 def solve_bidirectional(net):
-    reduce_pit(net, "hydraulics")
+    reduce_pit(net, PhysDomain.HYD)
     res_hyd, residual_hyd, filter_hyd = solve_hydraulics(net)
     extract_results_active_pit_hydraulics(net)
 
-    reduce_pit(net, "heat_transfer")
+    reduce_pit(net, PhysDomain.HEAT)
     res_heat, residual_heat, filter_heat = solve_temperature(net)
     extract_results_active_pit_heat_transfer(net)
 
@@ -367,7 +368,7 @@ def solve_hydraulics(net):
     eq_registry = ComponentRegistry()
 
     for comp in net['component_list']:
-        comp.register_equations(net, branch_pit, node_pit, sys_idx, eq_registry, mode="hydraulics")
+        comp.register_equations(net, branch_pit, node_pit, sys_idx, eq_registry, mode=PhysDomain.HYD)
 
     sz = sys_idx.size()
     rows, cols, data, epsilon = eq_registry.assemble(sz)
@@ -415,7 +416,7 @@ def solve_temperature(net):
     eq_registry = ComponentRegistry()
 
     for comp in net['component_list']:
-        comp.register_equations(net, branch_pit, node_pit, sys_idx, eq_registry, mode="heat_transfer")
+        comp.register_equations(net, branch_pit, node_pit, sys_idx, eq_registry, mode=PhysDomain.HEAT)
 
     t_init_old = node_pit[:, IdxNode.TINIT].copy()
     t_out_old = branch_pit[:, IdxBranch.TOUTINIT].copy()
@@ -484,6 +485,6 @@ def _restart_connectivity_check(net):
         net["_pit"]["branch"][rows_branches, IdxBranch.BRANCH_TYPE] = active_branch_pit[:, IdxBranch.BRANCH_TYPE]
         net["_lookups"]["node_active_hydraulics"], net["_lookups"]["branch_active_hydraulics"] = \
             identify_active_nodes_branches(net, hydraulic_slack_mask(net))
-        reduce_pit(net, "hydraulics")
+        reduce_pit(net, PhysDomain.HYD)
         return True
     return False

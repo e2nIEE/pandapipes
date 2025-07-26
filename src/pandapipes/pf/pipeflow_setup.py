@@ -11,6 +11,7 @@ from scipy.sparse import coo_matrix, csgraph
 from pandapipes.idx_branch import IdxBranch
 from pandapipes.idx_node import IdxNode
 from pandapipes.properties.fluids import get_fluid
+from pandapipes.enums import SimMode, PhysDomain
 import pandapipes.pf.friction_factor_model as fm
 from pandapipes.pf.internals_toolbox import get_from_nodes_corrected, get_to_nodes_corrected
 from pandapipes.pf.system_index import PitEntries, PitRegistry
@@ -35,7 +36,7 @@ logger = logging.getLogger(__name__)
 default_options = {"friction_model": fm.Nikuradse(), "tol_p": 1e-5, "tol_m": 1e-5,
                    "tol_T": 1e-3, "tol_res": 1e-3, "max_iter_hyd": 10, "max_iter_therm": 10,
                    "max_iter_bidirect": 10, "error_flag": False, "alpha": 1,
-                   "nonlinear_method": "constant", "mode": "hydraulics",
+                   "nonlinear_method": "constant", "sim_mode": SimMode.HYD,
                    "ambient_temperature": 293.15, "check_connectivity": True,
                    "max_iter_colebrook": 10, "use_numba": True,
                    "quit_on_inconsistency_connectivity": False, "calc_compression_power": True,
@@ -250,9 +251,11 @@ def init_options(net, **kwargs):
       is always the same in each iteration) or "automatic", in which case **alpha** is
       adapted automatically with respect to the convergence behaviour.
 
-    - **mode** (str): "hydraulics" - Define the calculation mode: what shall be
-      calculated - solely hydraulics ('hydraulics'), solely heat transfer ('heat') or
-      both combined sequentially ('sequential') or bidirectionally ('bidirectional').
+    - **sim_mode** (SimMode): SimMode.HYD - Define the calculation mode: what shall be
+      calculated - solely hydraulics (:class:`SimMode.HYD`), solely heat transfer
+      (:class:`SimMode.HEAT`) or both combined sequentially (:class:`SimMode.SEQ`) or
+      bidirectionally (:class:`SimMode.BIDIR`). The public keyword ``mode`` is still accepted
+      and converted to ``sim_mode`` internally.
 
     - **check_connectivity** (bool): True - If True, a connectivity check is performed
       at the beginning of the pipeflow and parts of the net that are not connected to
@@ -332,13 +335,18 @@ def _iteration_check(opts):
 
 
 def _mode_check(opts):
-    if opts["mode"] == "all":
+    sim_mode = opts.get("mode", None)
+    # allow "mode" keyword in public api,
+    # but convert it to "sim_mode" for internal use
+    if sim_mode is not None:
+        opts["sim_mode"] = SimMode(opts.pop("mode"))
+    if opts["sim_mode"] == SimMode.ALL:
         logger.warning(
             "mode 'all' is deprecated and will be removed in a future release. "
             "Use 'sequential' or 'bidirectional' instead. "
             "For now 'all' is set equal to 'sequential'.",
         )
-        opts["mode"] = "sequential"
+        opts["sim_mode"] = SimMode.SEQ
 
 
 def _get_friction_factor_model(opts):
@@ -421,7 +429,7 @@ def initialize_pit(net):
     if (not get_net_option(net, "transient") or
             get_net_option(net, "simulation_time_step") == 0
     ):
-        if get_net_option(net, "mode") == "heat":
+        if get_net_option(net, "sim_mode") == SimMode.HEAT:
             if "_pit" not in net:
                 raise UserWarning("There are no hydraulic results given!")
             # net.converged reflects the outcome of whichever hydraulics run last populated
@@ -457,7 +465,7 @@ def initialize_pit(net):
         comp.register_pit_node_entries(net, node_pit, node_registry)
         comp.create_component_array(net, pit["components"])
 
-    if get_net_option(net, "mode") == "heat":
+    if get_net_option(net, "sim_mode") == SimMode.HEAT:
         # a standalone heat-transfer run reuses the pit from a prior hydraulic solve (see above) -
         # keep its already-solved MDOTINIT/PINIT instead of letting component registration reset
         # them to fresh initial guesses
@@ -777,24 +785,24 @@ def get_table_index_list(net, pit_array, pit_indices, pit_type="node"):
             for tbl in tables]
 
 
-def copy_lookups(net, comp_type, mode, comp_pit, active_pit, comp_pit_old, active_pit_old):
-    net["_lookups"][comp_type + "_from_to_active_" + mode] = copy.deepcopy(
+def copy_lookups(net, comp_type, domain, comp_pit, active_pit, comp_pit_old, active_pit_old):
+    net["_lookups"][comp_type + "_from_to_active_" + domain] = copy.deepcopy(
         get_lookup(net, "branch", "from_to")
     )
     active_pit[comp_type] = np.copy(comp_pit)
     active_pit_old[comp_type] = np.copy(comp_pit_old)
-    net["_lookups"][comp_type + "_index_active_" + mode] = copy.deepcopy(
+    net["_lookups"][comp_type + "_index_active_" + domain] = copy.deepcopy(
         get_lookup(net, comp_type, "index")
     )
 
 
-def reduce_lookups(net, comp_type, mode, comp_pit, active_pit, comp_pit_old, active_pit_old, connected_elements, elm_idx_col):
+def reduce_lookups(net, comp_type, domain, comp_pit, active_pit, comp_pit_old, active_pit_old, connected_elements, elm_idx_col):
     active_pit[comp_type] = np.copy(comp_pit[connected_elements, :])
     active_pit_old[comp_type] = np.copy(comp_pit_old[connected_elements, :])
     comp_idx_lookup = get_lookup(net, comp_type, "index")
     ft_lookup = get_lookup(net, comp_type, "from_to")
     index_lookup_reduced = np.cumsum(connected_elements.astype(np.int32))
-    net["_lookups"][comp_type + "_index_active_" + mode] = copy.deepcopy(comp_idx_lookup)
+    net["_lookups"][comp_type + "_index_active_" + domain] = copy.deepcopy(comp_idx_lookup)
     elm_idx_all = comp_pit[:, elm_idx_col].astype(np.int32)
     for tbl, idx_lookup in comp_idx_lookup.items():
         con_elems = connected_elements[ft_lookup[tbl][0]: ft_lookup[tbl][1]]
@@ -804,14 +812,14 @@ def reduce_lookups(net, comp_type, mode, comp_pit, active_pit, comp_pit_old, act
         lu[elm_idx[con_elems]] = (index_lookup_reduced[
             ft_lookup[tbl][0]: ft_lookup[tbl][1]
         ][con_elems] - 1).astype(np.int32)
-        net["_lookups"][comp_type + "_index_active_" + mode][tbl] = lu
+        net["_lookups"][comp_type + "_index_active_" + domain][tbl] = lu
 
     ft_active, count = dict(), 0
     for _, tbl in sorted(get_lookup(net, comp_type, "table")["n2t"].items()):
         le = np.sum(connected_elements[ft_lookup[tbl][0]: ft_lookup[tbl][1]])
         ft_active[tbl] = (count, count + le)
         count += le
-    net["_lookups"][comp_type + "_from_to_active_" + mode] = ft_active
+    net["_lookups"][comp_type + "_from_to_active_" + domain] = ft_active
 
 
 def reduce_component_pits(net, branches_connected, nodes_connected):
@@ -849,7 +857,7 @@ def reduce_component_pits(net, branches_connected, nodes_connected):
     return active_components
 
 
-def reduce_pit(net, mode):
+def reduce_pit(net, domain: PhysDomain = PhysDomain.HYD):
     """Create an internal ("active") pit with all nodes and branches that are actually in_service.
 
     This is also done for different lookups (e.g. the from_to indices for this pit and the node
@@ -859,14 +867,14 @@ def reduce_pit(net, mode):
 
     :param net: The pandapipesNet for which the pit shall be reduced
     :type net: pandapipesNet
-    :param mode: the mode of the calculation ("hydraulics" or "heat_transfer") for storing /
-        retrieving the correct lookups
-    :type mode: str
+    :param domain: the physical domain of the calculation for storing / retrieving the correct
+        lookups
+    :type domain: PhysDomain, default PhysDomain.HYD
     :return: No output
     """
     active_pit, active_pit_old = dict(), dict()
-    nodes_connected = get_lookup(net, "node", "active_" + mode)
-    branches_connected = get_lookup(net, "branch", "active_" + mode)
+    nodes_connected = get_lookup(net, "node", "active_" + domain)
+    branches_connected = get_lookup(net, "branch", "active_" + domain)
 
     for (comp_type, connected_elms, idx_col) in [
         ("branch", branches_connected, IdxBranch.ELEMENT_IDX),
@@ -875,10 +883,10 @@ def reduce_pit(net, mode):
         comp_pit = net["_pit"][comp_type]
         comp_pit_old = net["_old_pit"][comp_type]
         if np.all(connected_elms):
-            copy_lookups(net, comp_type, mode, comp_pit, active_pit, comp_pit_old, active_pit_old)
+            copy_lookups(net, comp_type, domain, comp_pit, active_pit, comp_pit_old, active_pit_old)
         else:
             reduce_lookups(
-                net, comp_type, mode, comp_pit, active_pit, comp_pit_old, active_pit_old,
+                net, comp_type, domain, comp_pit, active_pit, comp_pit_old, active_pit_old,
                 connected_elms, idx_col
             )
 

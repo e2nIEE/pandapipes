@@ -21,6 +21,7 @@ from pandapipes.pf.internals_toolbox import get_from_nodes_corrected, get_to_nod
 from pandapipes.pf.pipeflow_setup import get_fluid, get_lookup
 from pandapipes.pf.result_extraction import extract_branch_results_without_internals
 from pandapipes.pf.system_index import PitEntries
+from pandapipes.enums import SimMode
 
 
 class FlowControlComponent(BranchWOInternalsComponent):
@@ -156,11 +157,11 @@ class FlowControlComponent(BranchWOInternalsComponent):
         register_node_thermal_equation(sys_idx, registry, branch_idx, tn, dfnt_dt, dfnt_dtout, fnt)
 
     @classmethod
-    def extract_results(cls, net, options, branch_results, mode):
+    def extract_results(cls, net, options, branch_results, sim_mode: SimMode):
         required_results_hyd, required_results_ht = standard_branch_wo_internals_result_lookup(net)
 
         extract_branch_results_without_internals(net, branch_results, required_results_hyd,
-                                                 required_results_ht, cls.table_name(), mode)
+                                                 required_results_ht, cls.table_name(), sim_mode)
 
     @classmethod
     def get_result_table(cls, net):
