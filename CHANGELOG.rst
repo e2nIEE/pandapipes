@@ -1,11 +1,168 @@
 Change Log
 =============
-
-[upcoming release] - 2023-..-..
+[0.16.0] - 2026-10-16
 -------------------------------
+- [FIXED] considering pump derivatives
+- [ADDED] architecture restructuring to enable a flexible creation of the jacobian matrix
+- [ADDED] heat-power-coupling controller
+
+[0.15.0] - 2026-09-29
+-------------------------------
+- [FIXED] `create_nxgraph` no longer adds a "pi" valve's referenced pipe index as a bogus junction node
+- [FIXED] unsafe json deserialisation solved
+- [FIXED] documentation clean-up due to api changes
+- [FIXED] considering "pi" valve correctly when calling reindex_elements
+- [ADDED] additional tutorials for diagnostic and transient simulation
+- [ADDED] prevent rerun if required
+
+[0.14.0] - 2026-05-26
+-------------------------------
+- [FIXED] fixed internal active node lookup in pipeflow
+- [FIXED] temperature TEXT of all components set to ambient temperature
+- [FIXED] incorrect enthalpy calculation
+- [FIXED] circ pumps not of type 'pt' or 't' no longer override TOUTINIT
+- [FIXED] compatibility fixes for pandas 2.2.*
+- [FIXED] fixed incorrect tolerance assignment for pressure and mass flow
+- [FIXED] prevented propagation of NaNs within pipeflow
+- [FIXED] index error in press controller
+- [CHANGED] updated corporate design
+- [CHANGED] replaced `diameter_m` with `inner_diameter_mm`
+- [CHANGED] switched diameter unit from m to mm
+- [CHANGED] moved `k_mm` to standard types
+- [ADDED] added `outer_diameter_mm` parameter
+- [ADDED] added previous PIT storage for transient simulations
+- [ADDED] added rerun logic for single retry if pipeflow did not converge or results are invalid
+- [ADDED] standard types now include u-value, configurable per unit length or area
+- [ADDED] added function to retrieve absolute friction losses along a pipe
+- [ADDED] connectivity check now distinguishes between directed and undirected components
+- [ADDED] added support for multiple pressure control modes in STANET converter
+- [ADDED] added sector information to pandapipes networks
+- [ADDED] standard types can now be differentiated by sector
+- [ADDED] added component filtering by sector
+- [ADDED] added placeholder if connectivity re-check is required
+- [ADDED] added Isoplus standard types for heat networks
+
+[0.13.0] - 2026-01-16
+-------------------------------
+- [ADDED] enabling connection of valves directly to pipes besides connection between two junctions
+- [ADDED] tutorial for combining DHNx package and pandapipes
+- [ADDED] tutorial for output writer for timeseries simulations
+- [ADDED] new and updated district heating example networks
+- [ADDED] thermal numba calculation
+- [CHANGED] Improve readability of setting pipeflow options
+- [CHANGED] reindex functions to be more general
+- [CHANGED] Colebrook-White friction model now uses scipy.optimize.newton for solving the equation
+- [CHANGED] Fluid properties compressibility and viscosity can now process pressure and temperature as inputs, if given the "allow_2d" attribute
+- [CHANGED] Temperature change along pipes now based on exponential function and does not use qext_w anymore
+- [CHANGED] pandapower dependency tag to a strict version
+- [FIXED] Default compressibility model in STANET converter now set to "linear" to avoid Exceptions
+- [FIXED] pipeflow error
+- [FIXED] errors in combination of controller and transient heat calculation
+- [REMOVED] branch_wzerolength_models.py
+- [REMOVED] python 3.9 support
+
+[0.12.0] - 2025-06-27
+-------------------------------
+- [ADDED] transient heat transfer timeseries simulation
+- [ADDED] pressure_control_trace in simple_plotly
+- [ADDED] explicit call of Sphinx-Config file
+- [ADDED] possibility for heat consumer to be considered in nxgraph
+- [CHANGED] loading of JSON files with unknown objects as simple dicts is possible now
+- [CHANGED] GitHub Actions test workflow to speed up execution time
+- [CHANGED] removed duplicated code from calculate_darivates_thermal
+- [CHANGED] variable names "VLRLCONNECT" to "FLOW_RETURN_CONNECT"
+- [CHANGED] heat_consumer improved stability
+- [CHANGED] e2n renaming in documentation
+- [CHANGED] Correct controller documentation
+- [CHANGED] avoid bool(in_service) for bulk create functions
+- [CHANGED] buildup igraph
+- [CHANGED] default output writer to log only existing components to avoid errors
+- [FIXED] docs_check test pipeline
+- [FIXED] a bug in bidirectional calculation for timeseries calculations for timesteps with qext_w=0
+- [FIXED] imports and dependencies from pandapower
+- [FIXED] correction of how to handle input temperature at circ pumps
+
+[0.11.0] - 2024-11-07
+-------------------------------
+- [ADDED] heat_consumer plotting
+- [ADDED] variable "u_w_per_m2k" to std_type pipe
+- [ADDED] standard district heating pipe types
+- [ADDED] support for Python 3.12
+- [ADDED] t_outlet_k to result tables of branch components
+- [ADDED] relying tests, to check the ability to work with pandapower develop
+- [ADDED] bidirectional calculation mode for heat calculations
+- [CHANGED] heat_consumer to enable temperature control
+- [CHANGED] switched from setup.py to pyproject.toml
+- [CHANGED] variable "alpha_w_per_m2k" to "u_w_per_m2k"
+- [CHANGED] option "all" for pipeflow heat calculations to "sequential", the new option is "bidirectional"
+- [CHANGED] volume flow in result tables instead of normalized volume flow for non gas fluids
+- [CHANGED] introduction of slack mass flow into nodes as solved variable
+- [CHANGED] circulation pumps are now branches and thus cannot generate or consume mass
+- [FIXED] Pressure plot not working for circ pump
+- [FIXED] volume flow rate for incompressible fluids based on real density, thus in this case results are renamed from "vdot_norm_m3_per_s" to "vdot_m3_per_s"
+- [FIXED] some imports from pandapower
+- [FIXED] NAN to nan because of numpy changes
+- [FIXED] if velocity in a branch is negative to get corrected nodes from the branch pit
+- [FIXED] plot pressure profile not working for circulation pump sources
+- [FIXED] Infeed switches are considered correctly
+- [FIXED] Heat consumers with qext_w = 0 and temperature control ignore temperature set points
+- [FIXED] alpha also applied to mdot
+- [REMOVED] support for Python 3.8 due to EOL
+
+
+
+[0.10.0] - 2024-04-09
+-------------------------------
+
+- [ADDED] function for plotting pressure profile
+- [ADDED] function for calculating distance to junctions
+- [ADDED] topology function for returning unsupplied junctions
+- [ADDED] topology function for returning elements on path
+- [ADDED] function for getting all branch-component table names
+- [ADDED] function for getting all branch-component models
+- [ADDED] component 'heat_consumer' that combines the two components heat_exchanger and flow_control
+- [CHANGED] moving generalizing pit entries up from specific components to the abstract class
+- [CHANGED] 'JAC_DERIV_DT1' to 'JAC_DERIV_DTOUT'
+- [CHANGED] solving for minit instead of vinit
+- [CHANGED] distinct max. iteration settings for hydraulic and thermal calculation
+- [CHANGED] default tolerances from 1e-4 to 1e-5
+- [FIXED] results of old grid are wrong, pipeflow needs to be conducted again
+- [FIXED] taking norm density instead of real density in Darcy-Weisbach equation
+- [FIXED] in circulation pumps only junctions in-service are considered
+
+[0.9.0] - 2023-12-22
+-------------------------------
+
 - [ADDED] multiple creation of heat exchanger
 - [ADDED] support Python 3.11 (now included in test pipeline)
+- [ADDED] after the connectivity check, intercept the pipeflow if no more nodes are in-service (heat and hydraulic)
+- [ADDED] adding biomethane (pure and treated) as additonal fluid
+- [ADDED] result tables can be assembled modularly
 - [CHANGED] dropped support for Python 3.7 (no longer included in test pipeline)
+- [CHANGED] connectivity check now separated by hydraulics and heat_transfer calculation, so that also results can differ in some rows (NaN or not)
+- [CHANGED] dynamic creation of lookups for getting pit as pandas tables
+- [CHANGED] components can have their own internal arrays for specific calculations (e.g. for compressor pressure ratio), so that the pit does not need to include such component specific entries
+- [CHANGED] .readthedocs.yml due to deprecation
+- [CHANGED] changing from setuptools flat-layout into src-layout
+- [CHANGED] calculate thermal derivative globally, adaptions before/after can be done component-wise
+- [CHANGED] moving 'PipeflowNotConverged' error from pipeflow to pipeflow_setup
+- [CHANGED] moving 'result_extraction' under pf folder
+- [FIXED] in STANET converter: bug fix for heat exchanger creation and external temperatures of pipes added
+- [FIXED] build igraph considers all components
+- [FIXED] creating nxgraph and considering pressure circulation pumps correctly
+- [FIXED] error in tutorial 'circular flow in a district heating grid'
+- [FIXED] caused error during 'pip install pandapipes'
+- [REMOVED] broken travis badge removed from readme
+- [REMOVED] branch TINIT removed as it is not a solution variable, temperature determined on the fly
+- [REMOVED] 'converged' setting from options
+
+[0.8.5] - 2023-06-19
+-------------------------------
+- [FIXED] consider ambient pressure in calculation of compression power for pumps/compressors
+- [FIXED] np.bool error in pipeflow calculation due to deprecation of np.bool
+- [FIXED] use igraph package instead of python-igraph (has been renamed)
+- [ADDED] gas specific calculation of heat capacity ration kappa = cp/cv (for pumps/compressors)
+- [REMOVED] Python 3.7 removed from test pipeline due to inconsistencies with pandapower
 
 [0.8.4] - 2023-02-02
 -------------------------------
