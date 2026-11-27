@@ -9,6 +9,8 @@ import warnings
 import numpy as np
 import pandas as pd
 from networkx import has_path
+from shapely.geometry import LineString
+from shapely.ops import substring
 from pandapower.auxiliary import get_indices
 from pandapower.toolbox import dataframes_equal
 from pandapower.toolbox.result_info import clear_result_tables
@@ -527,67 +529,86 @@ def check_pressure_controllability(net, to_junction, controlled_junction):
 
 
 def split_pipe(net, pipe_idx, position_along_pipe=0.5, new_pipe_prefix="split"):
-    """Splits a pipe into two pipes by inserting a new junction.
+    """Splits a pipe into several pipes by inserting new junctions.
 
-    The new junction is located in a relative distance of `position_along_pipe` to the
-    from_junction. The length of the old (long) pipe is modified accordingly.
-    The new pipe segment is inserted between the newly created junction and the
-    to_junction. The initial pressure, height and coordinates of the new junction are interpolated.
-
-    :param net: pandapipes net that contains the pipe that will be split
-    :type net: pandapipesNet
-    :param pipe_idx: index of the pipe that will be split
-    :type pipe_idx: int
-    :param position_along_pipe: (>=0, <= 1), position where the pipe will be split, seen from
-                                the from_junction (0 = at the from_junction, 1 = at the to_junction)
-    :type position_along_pipe: float
-    :param new_pipe_prefix: prefix for the new junction and new pipe names
-    :type new_pipe_prefix: str, default "split"
-    :return: id of newly created pipe and id of new junction
-    :rtype: int, int
+    :param position_along_pipe: float or list of floats (>0, <1), relative positions seen from
+        the from_junction (0 = from_junction, 1 = to_junction), always related to the
+        original pipe. Example: [1/3, 2/3] splits the pipe into 3 equally long parts.
+    :return: if a single float is given: (new_pipe_idx, new_junction_idx);
+        if a list is given: (list of new pipe indices, list of new junction indices)
     """
+    single = np.isscalar(position_along_pipe)
+    positions = sorted(float(x) for x in np.atleast_1d(position_along_pipe))
+    assert len(positions) > 0, "At least one position is required."
+    assert all(0 < x < 1 for x in positions), "Positions are relative and must be > 0 and < 1."
+    assert len(set(positions)) == len(positions), "Positions must be unique."
+
     if new_pipe_prefix is not None and len(new_pipe_prefix):
         new_pipe_prefix = new_pipe_prefix + "_"
 
-    # 1. insert new junction and interpolate values
-    old_fj = int(net.pipe.loc[pipe_idx, "from_junction"])
-    old_tj = int(net.pipe.loc[pipe_idx, "to_junction"])
-    p = position_along_pipe
-    assert (position_along_pipe >= 0) & (position_along_pipe <= 1), \
-        "Position along pipe is relative. It has to be >= 0 and <= 1."
+    old_fj = int(net.pipe.at[pipe_idx, "from_junction"])
+    old_tj = int(net.pipe.at[pipe_idx, "to_junction"])
+    orig_length = net.pipe.at[pipe_idx, "length_km"]
+    std_type = net.pipe.at[pipe_idx, "std_type"]
 
+    # pipe geodata (optional)
+    line = None
+    if "pipe_geodata" in net and pipe_idx in net.pipe_geodata.index:
+        line = LineString(net.pipe_geodata.at[pipe_idx, "coords"])
+
+    has_junc_geo = (old_fj in net.junction_geodata.index and old_tj in net.junction_geodata.index
+                    and not net.junction_geodata.loc[[old_fj, old_tj], ["x", "y"]].isna().any().any())
+
+    # 1. create all new junctions (interpolated from the ORIGINAL junctions)
     param = ["pn_bar", "tfluid_k", "height_m"]
-    new_junction_parameters = (net.junction.loc[old_fj, param] * (1 - p)
-                               + net.junction.loc[old_tj, param] * p).to_dict()
-    new_junction_parameters["name"] = new_pipe_prefix + str(pipe_idx)
+    new_juncs = []
+    for i, p in enumerate(positions):
+        jparams = (net.junction.loc[old_fj, param] * (1 - p)
+                   + net.junction.loc[old_tj, param] * p).to_dict()
+        suffix = f"_{i}" if len(positions) > 1 else ""
+        jparams["name"] = f"{new_pipe_prefix}{pipe_idx}{suffix}"
 
-    if not any(net.junction_geodata.loc[[old_fj, old_tj]].isna()): # if all coordinates exist
-        # interpolate coordinates
-        new_junction_parameters["geodata"] = ((net.junction_geodata.loc[old_fj, "x"] * (1-p) +
-                                              net.junction_geodata.loc[old_tj, "x"] * p),
-                                              (net.junction_geodata.loc[old_fj, "y"] * (1 - p) +
-                                               net.junction_geodata.loc[old_tj, "y"] * p))
+        if line is not None:
+            pt = line.interpolate(p, normalized=True)
+            jparams["geodata"] = (pt.x, pt.y)
+        elif has_junc_geo:
+            gd = net.junction_geodata
+            jparams["geodata"] = (gd.at[old_fj, "x"] * (1 - p) + gd.at[old_tj, "x"] * p,
+                                  gd.at[old_fj, "y"] * (1 - p) + gd.at[old_tj, "y"] * p)
+        new_juncs.append(pandapipes.create_junction(net, **jparams))
 
-    nj = pandapipes.create_junction(net, **new_junction_parameters)
-
-    # 2. add new pipe between old junction and new junction
+    # 2. create new pipes (all parts except the first one)
     pipe_parameters = net.pipe.loc[pipe_idx].to_dict()
     for rmv in ["name", "from_junction", "to_junction", "std_type"]:
         pipe_parameters.pop(rmv)
-    pipe_parameters["length_km"] *= (1 - p)
 
-    new_pipe_idx = pandapipes.create_pipe_from_parameters(net,
-                                                          from_junction=nj,
-                                                          to_junction=old_tj,
-                                                          name=new_pipe_prefix + str(pipe_idx),
-                                                          **pipe_parameters)
-    net.pipe.loc[new_pipe_idx, "std_type"] = net.pipe.loc[pipe_idx, "std_type"]
+    bounds = [0.0] + positions + [1.0]
+    from_juncs = new_juncs            # new pipe i starts at new junction i
+    to_juncs = new_juncs[1:] + [old_tj]
+    new_pipes = []
+    for i in range(len(positions)):
+        start, end = bounds[i + 1], bounds[i + 2]
+        pp = dict(pipe_parameters)
+        pp["length_km"] = orig_length * (end - start)
+        if line is not None:
+            pp["geodata"] = list(substring(line, start, end, normalized=True).coords)
+        suffix = f"_{i}" if len(positions) > 1 else ""
+        idx = pandapipes.create_pipe_from_parameters(
+            net, from_junction=from_juncs[i], to_junction=to_juncs[i],
+            name=f"{new_pipe_prefix}{pipe_idx}{suffix}", **pp)
+        net.pipe.loc[idx, "std_type"] = std_type
+        new_pipes.append(idx)
 
-    # 3. reroute old pipe to new junction and adjust parameters
-    net.pipe.loc[pipe_idx, "to_junction"] = nj
-    net.pipe.loc[pipe_idx, "length_km"] *= p
+    # 3. shorten original pipe (first part) and reroute it
+    net.pipe.loc[pipe_idx, "to_junction"] = new_juncs[0]
+    net.pipe.loc[pipe_idx, "length_km"] = orig_length * positions[0]
+    if line is not None:
+        net.pipe_geodata.at[pipe_idx, "coords"] = list(
+            substring(line, 0, positions[0], normalized=True).coords)
 
-    return new_pipe_idx, nj
+    if single:
+        return new_pipes[0], new_juncs[0]
+    return new_pipes, new_juncs
 
 
 node_pit_indices = {
