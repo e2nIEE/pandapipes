@@ -526,9 +526,6 @@ def check_pressure_controllability(net, to_junction, controlled_junction):
 #     logger.info("dropped %d %s elements with %d switches" % (len(trafos), table, num_switches))
 
 
-pit_types = {IdxNode.P: "P", IdxNode.L: "L", IdxNode.T: "T", IdxNode.PC: "PC"}
-int_cols = ["FROM_NODE", "TO_NODE", "ELEMENT_IDX"]
-bool_cols = ["ACTIVE"]
 def split_pipe(net, pipe_idx, position_along_pipe=0.5, new_pipe_prefix="split"):
     """Splits a pipe into two pipes by inserting a new junction.
 
@@ -638,6 +635,10 @@ def get_pit_lookup(pit_type="node"):
             idx_lookup[lookup_type][int(part2.strip())] = part1.strip()
     return idx_lookup
 
+
+pit_types = {IdxNode.P: "P", IdxNode.L: "L", IdxNode.T: "T", IdxNode.PC: "PC"}
+int_cols = ["FROM_NODE", "TO_NODE", "ELEMENT_IDX"]
+bool_cols = ["ACTIVE"]
 
 def get_internal_tables_pandas(net, convert_types=True):
     """Convert the internal structure (pit) for nodes and branches into readable pandas DataFrames.
