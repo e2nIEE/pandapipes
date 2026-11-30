@@ -163,7 +163,13 @@ class Fluid(JSONSerializableClass):
         return comp_prop.get_at_value(*args)
 
     def get_normal_compressibility(self):
-        """Return the compressibility factor at normal conditions."""
+        """Return the divisor for converting compressibility to a K-factor."""
+        compressibility = self.all_properties.get("compressibility")
+        if isinstance(compressibility, FluidPropertyLinear):
+            # Older imported networks identify the STANET fluid by name.
+            legacy_stanet = self.name == "STANET_fluid" and self.is_gas
+            if getattr(compressibility, "is_k_factor", legacy_stanet):
+                return 1.0
         return self.get_compressibility(NORMAL_PRESSURE, NORMAL_TEMPERATURE)
 
     def get_der_compressibility(self):
@@ -375,7 +381,7 @@ class FluidPropertyConstant(FluidProperty):
 class FluidPropertyLinear(FluidProperty):
     """Creates Property with a linear course."""
 
-    def __init__(self, slope, offset):
+    def __init__(self, slope, offset, *, is_k_factor=False):
         """Initialize the linear fluid property.
 
         :param slope:
@@ -386,6 +392,7 @@ class FluidPropertyLinear(FluidProperty):
         super(FluidPropertyLinear, self).__init__()
         self.slope = slope
         self.offset = offset
+        self.is_k_factor = is_k_factor
 
     def get_at_value(self, arg):
         """Return the linear function value at the given x-value(s).
