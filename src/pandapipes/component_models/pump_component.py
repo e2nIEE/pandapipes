@@ -170,7 +170,7 @@ class Pump(BranchWOInternalsComponent):
         if fluid.is_gas:
             p_from = (node_pit[from_nodes, IdxNode.PAMB] + node_pit[from_nodes, IdxNode.PINIT])
             t_from = node_pit[from_nodes, IdxNode.TINIT]
-            normal_z = fluid.get_compressibility(NORMAL_PRESSURE, NORMAL_TEMPERATURE)
+            normal_z = fluid.get_normal_compressibility()
             normfactor = (NORMAL_PRESSURE * t_from
                           * fluid.get_compressibility(p_from, t_from)
                           / (p_from * NORMAL_TEMPERATURE * normal_z))

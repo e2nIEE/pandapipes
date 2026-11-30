@@ -10,6 +10,7 @@ from scipy.interpolate import interp1d
 
 from pandapipes import pp_dir
 from pandapower.io_utils import JSONSerializableClass
+from pandapipes.constants import NORMAL_PRESSURE, NORMAL_TEMPERATURE
 
 try:
     import pandaplan.core.pplog as logging
@@ -160,6 +161,10 @@ class Fluid(JSONSerializableClass):
         if t_k is not None and getattr(comp_prop, "allow_2d", False):
             args.append(t_k)
         return comp_prop.get_at_value(*args)
+
+    def get_normal_compressibility(self):
+        """Return the compressibility factor at normal conditions."""
+        return self.get_compressibility(NORMAL_PRESSURE, NORMAL_TEMPERATURE)
 
     def get_der_compressibility(self):
         """Return the derivative of the compressibility with respect to pressure.
