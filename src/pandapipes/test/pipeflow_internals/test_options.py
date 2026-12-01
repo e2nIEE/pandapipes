@@ -3,13 +3,19 @@
 # Use of this source code is governed by a BSD-style license that can be found in the LICENSE file.
 
 import copy
+from types import SimpleNamespace
 
 import pytest
 
 import pandapipes
 import pandapipes.pf.pipeflow_setup
-from pandapipes.pf.pipeflow_setup import PipeflowNotConverged
-from pandapipes.pf.pipeflow_setup import _iteration_check
+from pandapipes import _backend
+from pandapipes.pf.pipeflow_setup import (
+    PipeflowNotConverged,
+    _iteration_check,
+    init_options,
+)
+from pandapipes.test._markers import numba_required
 from pandapipes.test.pipeflow_internals.test_inservice import create_test_net
 
 
@@ -147,6 +153,36 @@ def test_unrelated_key():
     opts = {"unrelated_key": "some_value"}
     _iteration_check(opts)
     assert opts == {"unrelated_key": "some_value"}
+
+
+@pytest.fixture(
+    params=[
+        pytest.param((False, "numpy"), id="numpy"),
+        pytest.param((True, "numba"), id="numba", marks=numba_required),
+    ]
+)
+def use_numba_backend(request):
+    return request.param
+
+
+def test_select_backend_via_init_options(use_numba_backend):
+    """Integration test that we get requested backend via options setting"""
+    net = {"fluid": SimpleNamespace(name="")}
+    use_numba, expected_backend = use_numba_backend
+    init_options(net, use_numba=use_numba)
+    assert _backend._curr_backend.backend_name == expected_backend
+
+
+def test_select_backend_via_user_pf_options(use_numba_backend):
+    """Integration test that we get requested backend via user_pf_options"""
+    net = {
+        "fluid": SimpleNamespace(name=""),
+        "user_pf_options": None,
+    }
+    use_numba, expected_backend = use_numba_backend
+    net["user_pf_options"] = {"use_numba": use_numba}
+    init_options(net)
+    assert _backend._curr_backend.backend_name == expected_backend
 
 
 if __name__ == '__main__':
