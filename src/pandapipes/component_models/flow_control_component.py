@@ -7,9 +7,12 @@ from numpy import dtype
 
 from pandapipes.component_models.abstract_models import BranchWOInternalsComponent
 from pandapipes.component_models.component_toolbox import (
-    build_pit_entries, standard_branch_wo_internals_result_lookup, get_component_array,
-    get_hydraulic_options, get_thermal_options, register_node_hydraulic_equation,
-    register_node_thermal_equation, register_branch_hydraulic_equation,
+    build_pit_entries,
+    standard_branch_wo_internals_result_lookup,
+    get_component_array,
+    register_node_hydraulic_equation,
+    register_node_thermal_equation,
+    register_branch_hydraulic_equation,
     register_branch_thermal_equation,
 )
 from pandapipes.component_models.junction_component import Junction
@@ -107,8 +110,7 @@ class FlowControlComponent(BranchWOInternalsComponent):
         # A flow control has neither a length nor a loss coefficient, so it cannot lose any
         # pressure to friction - only the prescribed mass flow below acts on the branch.
         df_dm, df_dp, df_dp1, df_dm_node, residual, residual_fn, residual_tn = (
-            calculate_derivatives_hydraulic_frictionless(net, branch_pit[f:t], node_pit,
-                                                         get_hydraulic_options(net))
+            calculate_derivatives_hydraulic_frictionless(net, branch_pit[f:t], node_pit)
         )
 
         b_pit = branch_pit[f:t]
@@ -144,8 +146,9 @@ class FlowControlComponent(BranchWOInternalsComponent):
             return
         branch_pit_old = net["_active_old_pit"]["branch"]
         fnt, dfnt_dt, dfnt_dtout, fb, dfb_dt, dfb_dtout = (
-            calculate_derivatives_branch_thermal(net, branch_pit[f:t], node_pit, branch_pit_old[f:t],
-                                                 get_thermal_options(net))
+            calculate_derivatives_branch_thermal(
+                net, branch_pit[f:t], node_pit, branch_pit_old[f:t]
+            )
         )
 
         b_pit = branch_pit[f:t]

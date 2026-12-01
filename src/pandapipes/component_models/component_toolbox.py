@@ -11,28 +11,9 @@ from pandapipes.constants import NORMAL_PRESSURE, TEMP_GRADIENT_KPM, AVG_TEMPERA
     HEIGHT_EXPONENT
 from pandapipes.idx_branch import IdxBranch
 from pandapipes.idx_node import IdxNode
-from pandapipes.pf.pipeflow_setup import get_lookup, get_net_option
+from pandapipes.pf.pipeflow_setup import get_lookup
 from pandapipes.pf.system_index import ComponentEquations, EqWriteMode, HydVarEq, ThermVarEq
 from pandas import Index
-
-
-def get_hydraulic_options(net):
-    """``options`` dict expected by calculate_derivatives_hydraulic.
-
-    Factored out because every branch component's own _register_hydraulic_equations rebuilt
-    this same 2-key dict from net["_options"] independently.
-    """
-    return {"use_numba": get_net_option(net, "use_numba"),
-            "friction_model": get_net_option(net, "friction_model")}
-
-
-def get_thermal_options(net):
-    """``options`` dict expected by calculate_derivatives_branch_thermal/calculate_derivatives_node_thermal.
-
-    Same rationale as get_hydraulic_options; the thermal derivatives only ever need
-    use_numba, not friction_model.
-    """
-    return {"use_numba": get_net_option(net, "use_numba")}
 
 
 def register_branch_hydraulic_equation(sys_idx, registry, branch_idx, fn, tn, df_dm, df_dp, df_dp1, residual):

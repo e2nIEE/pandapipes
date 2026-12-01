@@ -5,7 +5,7 @@
 import logging
 import numpy as np
 from scipy.optimize import newton
-from pandapipes.pf.internals_toolbox import _sum_by_group, stagnant_branch_area
+from pandapipes.pf.internals_toolbox import _sum_by_group_np, stagnant_branch_area
 from pandapipes.pf.pipeflow_setup import branches_not_zero_flow
 from pandapipes.constants import P_CONVERSION, GRAVITATION_CONSTANT, NORMAL_PRESSURE, \
     NORMAL_TEMPERATURE
@@ -218,8 +218,12 @@ def derivatives_node_thermal_np(node_pit, branch_pit,
             fn_deriv = (rho[fn_zero] * area[fn_zero] * cp_b[fn_zero] * (1 / dt) + alpha[fn_zero])
             tn_deriv = (rho[tn_zero] * area[tn_zero] * cp_b[tn_zero] * (1 / dt) + alpha[tn_zero])
 
-            fn_nodes, fn_eq_sum, fn_deriv_sum = _sum_by_group(False, from_nodes[fn_zero], fn_eq, fn_deriv)
-            tn_nodes, tn_eq_sum, tn_deriv_sum = _sum_by_group(False, to_nodes[tn_zero], tn_eq, tn_deriv)
+            fn_nodes, fn_eq_sum, fn_deriv_sum = _sum_by_group_np(
+                from_nodes[fn_zero], fn_eq, fn_deriv
+            )
+            tn_nodes, tn_eq_sum, tn_deriv_sum = _sum_by_group_np(
+                to_nodes[tn_zero], tn_eq, tn_deriv
+            )
 
             fn[fn_nodes] += fn_eq_sum
             fn[tn_nodes] += tn_eq_sum
