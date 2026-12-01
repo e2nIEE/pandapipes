@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 
 from pandapipes import _backend
+from pandapipes.test._markers import numba_required
 
 
 def test_unconfigured_backend_raises():
@@ -21,7 +22,12 @@ def test_unsupported_backend_name_raises():
         _backend.use_backend("bogus")
 
 
-@pytest.fixture(params=_backend._SUPPORTED)
+@pytest.fixture(
+    params=(
+        pytest.param("numpy"),
+        pytest.param("numba", marks=numba_required),
+    )
+)
 def backend(request):
     return request.param
 
@@ -51,12 +57,14 @@ def test_use_backend_is_idempotent(backend):
     assert _backend._curr_backend.backend_name == backend
 
 
-@pytest.mark.parametrize("first, second", [("numpy", "numba"), ("numba", "numpy")])
-def test_backend_is_overridable(first, second):
-    _backend.use_backend(first)
-    assert _backend._curr_backend.backend_name == first
-    _backend.use_backend(second)
-    assert _backend._curr_backend.backend_name == second
+@numba_required
+def test_backend_is_overridable():
+    _backend.use_backend("numpy")
+    assert _backend._curr_backend.backend_name == "numpy"
+    _backend.use_backend("numba")
+    assert _backend._curr_backend.backend_name == "numba"
+    _backend.use_backend("numpy")
+    assert _backend._curr_backend.backend_name == "numpy"
 
 
 def test_numpy_fallback_when_no_numba(monkeypatch):

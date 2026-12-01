@@ -15,6 +15,7 @@ from pandapipes.pf.pipeflow_setup import (
     _iteration_check,
     init_options,
 )
+from pandapipes.test._markers import numba_required
 from pandapipes.test.pipeflow_internals.test_inservice import create_test_net
 
 
@@ -156,8 +157,8 @@ def test_unrelated_key():
 
 @pytest.fixture(
     params=[
-        pytest.param((True, "numba"), id="numba"),
         pytest.param((False, "numpy"), id="numpy"),
+        pytest.param((True, "numba"), id="numba", marks=numba_required),
     ]
 )
 def use_numba_backend(request):
