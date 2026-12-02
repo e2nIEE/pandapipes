@@ -96,8 +96,7 @@ class Pipe(BranchWInternalsComponent):
         :return:
         :rtype:
         """
-        sections = net[cls.table_name()].sections
-        return np.array(sections.values).astype(np.int32)
+        return net[cls.table_name()].sections.to_numpy(dtype=np.int32)
 
     @classmethod
     def get_component_input(cls):
