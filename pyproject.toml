@@ -36,6 +36,7 @@ dependencies = [
     "pandapower == 3.3.3",
     "matplotlib",
     "shapely",
+    "pandera",
 ]
 keywords = [
     "network", "analysis", "optimization", "automation", "grid", "energy", "engineering",
