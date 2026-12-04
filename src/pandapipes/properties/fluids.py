@@ -246,8 +246,25 @@ class FluidPropertyInterExtra(FluidProperty):
             >>> comp_fact = get_fluid(net).all_properties["heat_capacity"].get_at_integral_value(\
                     t_upper_k, t_lower_k)
         """
-        mean = (self.prop_getter(upper_limit_arg) + self.prop_getter(upper_limit_arg)) / 2
-        return mean * (upper_limit_arg-lower_limit_arg)
+        return self._antiderivative(upper_limit_arg) - self._antiderivative(lower_limit_arg)
+
+    def _antiderivative(self, arg):
+        """Return the integral of the property from its first tabulated argument to ``arg``.
+
+        The property is piecewise linear between the tabulated points and extrapolated linearly from the
+        first and last segments, so the trapezoidal rule on each segment is exact.
+
+        :param arg: one or more values at which the antiderivative is evaluated
+        :type arg: float or list-like objects
+        :return: integral from the first tabulated argument to ``arg``
+        :rtype: float, array
+        """
+        x = np.asarray(self.prop_getter.x, dtype=float)
+        y = np.asarray(self.prop_getter.y, dtype=float)
+        cumulative = np.concatenate([[0.], np.cumsum(np.diff(x) * (y[1:] + y[:-1]) / 2)])
+        arg = np.asarray(getattr(arg, "values", arg), dtype=float)
+        segment = np.clip(np.searchsorted(x, arg) - 1, 0, len(x) - 2)
+        return cumulative[segment] + (arg - x[segment]) * (y[segment] + self.prop_getter(arg)) / 2
 
     @classmethod
     def from_path(cls, path, method="interpolate_extrapolate"):
@@ -415,19 +432,9 @@ class FluidPropertyLinear(FluidProperty):
             >>> comp_fact = get_fluid(net).all_properties["heat_capacity"].get_at_integral_value(\
                     t_upper_k, t_lower_k)
         """
-        if isinstance(upper_limit_arg, pd.Series):
-            ul = self.offset * upper_limit_arg.values + 0.5 * self.slope * np.power(
-                upper_limit_arg.values, 2)
-        else:
-            ul = self.offset * np.array(upper_limit_arg) + 0.5 * self.slope * np.array(
-                np.power(upper_limit_arg.values, 2))
-        if isinstance(lower_limit_arg, pd.Series):
-            ll = self.offset * lower_limit_arg.values + 0.5 * self.slope * np.power(
-                lower_limit_arg.values, 2)
-        else:
-            ll = self.offset * np.array(lower_limit_arg) + 0.5 * self.slope * np.array(
-                np.power(lower_limit_arg.values, 2))
-        return ul - ll
+        ul = np.asarray(getattr(upper_limit_arg, "values", upper_limit_arg), dtype=float)
+        ll = np.asarray(getattr(lower_limit_arg, "values", lower_limit_arg), dtype=float)
+        return self.offset * (ul - ll) + 0.5 * self.slope * (np.power(ul, 2) - np.power(ll, 2))
 
     @classmethod
     def from_path(cls, path):

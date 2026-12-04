@@ -2,6 +2,10 @@ Change Log
 =============
 [0.x.x] - 20xx-xx-xx
 -------------------------------
+- [FIXED]
+  ``get_at_integral_value`` of interpolated properties returned the property at the upper limit times the
+  interval instead of the integral; it is now the exact integral of the piecewise-linear property. The linear
+  property's integral no longer fails for floats, numpy arrays and lists.
 - [ADDED] WorstPointPressureDropController for district heating networks. It keeps the pressure difference at the worst point (heat consumer with the lowest pressure difference) at a target value by adapting the circulation pump pressures, incl. tutorial WorstPointPressureDropController.ipynb.
 
 [0.xx.x] - unreleased
