@@ -2,6 +2,9 @@ Change Log
 =============
 [0.x.x] - 20xx-xx-xx
 -------------------------------
+- [FIXED] ``heat_consumer`` with a negative ``qext_w`` (heat fed into the water, e.g. a district cooling load) and
+  ``treturn_k`` never converged: the mass flow was forced to 0 whenever the return was warmer than the inlet,
+  whatever the sign of ``qext_w``. It is now 0 only when ``qext_w`` and ``t_in - t_out`` do not have the same sign.
 - [ADDED] WorstPointPressureDropController for district heating networks. It keeps the pressure difference at the worst point (heat consumer with the lowest pressure difference) at a target value by adapting the circulation pump pressures, incl. tutorial WorstPointPressureDropController.ipynb.
 
 [0.xx.x] - unreleased
