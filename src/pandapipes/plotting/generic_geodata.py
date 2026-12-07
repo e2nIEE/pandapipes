@@ -60,26 +60,27 @@ def build_igraph_from_ppipes(net, junctions=None, weight_column_lookup="length_k
             continue
         if not issubclass(comp, BranchComponent) or net[tbl].empty:
             continue
-        fjc, tjc = comp.from_to_node_cols()
-        mask = _get_element_mask_from_nodes(net, tbl, [fjc, tjc], junctions)
-        if tbl not in ignore_in_service_branch_elements:
-            active_col = comp.active_identifier()
-            mask &= net[tbl][active_col].to_numpy()
-        fj = net[tbl][fjc].to_numpy()[mask]
-        tj = net[tbl][tjc].to_numpy()[mask]
-        if len(fj) == 0:
-            continue
-        if isinstance(weight_column_lookup, dict):
-            weight_col = weight_column_lookup.get(tbl, "length_km")
-        else:
-            weight_col = weight_column_lookup
-        if weight_col in net[tbl].columns:
-            weights = net[tbl][weight_col].to_numpy()[mask]
-        else:
-            weights = np.ones(len(fj)) * 0.001
+        # one edge set per (from, to) column pair
+        for fjc, tjc in zip(*comp.from_to_node_col_tuples()):
+            mask = _get_element_mask_from_nodes(net, tbl, [fjc, tjc], junctions)
+            if tbl not in ignore_in_service_branch_elements:
+                active_col = comp.active_identifier()
+                mask &= net[tbl][active_col].to_numpy()
+            fj = net[tbl][fjc].to_numpy()[mask]
+            tj = net[tbl][tjc].to_numpy()[mask]
+            if len(fj) == 0:
+                continue
+            if isinstance(weight_column_lookup, dict):
+                weight_col = weight_column_lookup.get(tbl, "length_km")
+            else:
+                weight_col = weight_column_lookup
+            if weight_col in net[tbl].columns:
+                weights = net[tbl][weight_col].to_numpy()[mask]
+            else:
+                weights = np.ones(len(fj)) * 0.001
 
-        g.add_edges([[pp_junction_mapping[fj], pp_junction_mapping[tj]] for (fj, tj) in zip(fj, tj)],
-                    {"weight": weights})
+            g.add_edges([[pp_junction_mapping[fj], pp_junction_mapping[tj]] for (fj, tj) in zip(fj, tj)],
+                        {"weight": weights})
 
     if additional_edge_factories is not None:
         for tbl, edge_factory in additional_edge_factories.items():

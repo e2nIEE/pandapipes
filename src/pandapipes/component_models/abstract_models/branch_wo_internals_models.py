@@ -33,10 +33,6 @@ class BranchWOInternalsComponent(BranchComponent):
         raise NotImplementedError
 
     @classmethod
-    def from_to_node_cols(cls):
-        raise NotImplementedError
-
-    @classmethod
     def get_component_input(cls):
         raise NotImplementedError
 

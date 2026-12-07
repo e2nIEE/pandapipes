@@ -18,7 +18,20 @@ except ImportError:
 logger = logging.getLogger(__name__)
 
 
+def _implements(cls, method_name):
+    """Whether *cls* (or a parent below BranchComponent) overrides *method_name*."""
+    return getattr(cls, method_name).__func__ is not getattr(BranchComponent, method_name).__func__
+
+
 class BranchComponent(Component):
+
+    def __init_subclass__(cls, **kwargs):
+        """Ensure a component defines its junction columns in exactly one way (incl. parents)."""
+        super().__init_subclass__(**kwargs)
+        if _implements(cls, "from_to_node_cols") and _implements(cls, "from_to_node_col_tuples"):
+            raise TypeError(
+                f"{cls.__name__} implements both from_to_node_cols and from_to_node_col_tuples; "
+                f"only one of them is allowed, the other one is derived")
 
     @classmethod
     def table_name(cls):
@@ -34,7 +47,48 @@ class BranchComponent(Component):
 
     @classmethod
     def from_to_node_cols(cls):
-        raise NotImplementedError
+        """
+        The from and to junction column of a component connecting exactly two junctions.
+
+        Components implement either this method or :meth:`from_to_node_col_tuples`, never both
+        (also not via inheritance). If the latter is implemented with a single pair, that pair is
+        returned. Components with several pairs raise an error instead of silently returning one
+        of them: callers that may handle such components have to use
+        :meth:`from_to_node_col_tuples`.
+
+        :return: from junction column and to junction column
+        :rtype: tuple[str, str]
+        """
+        if not _implements(cls, "from_to_node_col_tuples"):
+            raise NotImplementedError(
+                f"{cls.__name__} must implement from_to_node_cols or from_to_node_col_tuples")
+        from_cols, to_cols = cls.from_to_node_col_tuples()
+        if len(from_cols) != 1:
+            raise ValueError(
+                f"{cls.__name__} connects more than two junctions; use from_to_node_col_tuples "
+                f"instead of from_to_node_cols")
+        return from_cols[0], to_cols[0]
+
+    @classmethod
+    def from_to_node_col_tuples(cls):
+        """
+        All from and to junction columns of the component.
+
+        Components connecting more than two junctions (e.g. a heat transformer between a primary
+        and a secondary loop) list several columns; the entries at the same position form one
+        edge. Topology and toolbox functions (graph creation, reindexing, subnet selection, ...)
+        consider all of these columns. Components implement either this method or
+        :meth:`from_to_node_cols`, never both; in the latter case it is wrapped into one-element
+        tuples.
+
+        :return: tuple of from junction columns and tuple of to junction columns (same length)
+        :rtype: tuple[tuple[str, ...], tuple[str, ...]]
+        """
+        if not _implements(cls, "from_to_node_cols"):
+            raise NotImplementedError(
+                f"{cls.__name__} must implement from_to_node_cols or from_to_node_col_tuples")
+        from_col, to_col = cls.from_to_node_cols()
+        return (from_col,), (to_col,)
 
     @classmethod
     def get_component_input(cls):

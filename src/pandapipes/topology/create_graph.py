@@ -180,21 +180,28 @@ def add_branch_component(comp, mg, net, table_name, include_comp, respect_status
             # instead of adding them as their own edge.
             tab = tab[tab["et"].values == "ju"]
         in_service_name = comp.active_identifier()
-        from_col, to_col = comp.from_to_node_cols()
-        indices, parameter, in_service = init_par(tab, respect_status, in_service_name)
-        indices[:, F_JUNCTION] = tab[from_col].values
-        indices[:, T_JUNCTION] = tab[to_col].values
+        # one edge per (from, to) column pair; components spanning more junctions have several
+        for from_col, to_col in zip(*comp.from_to_node_col_tuples()):
+            _add_branch_edges(mg, net, tab, table_name, from_col, to_col, in_service_name,
+                              respect_status, weight_getter, valve_et_filter)
 
-        if valve_et_filter is not None:
-            mask = (net.valve.et.values == valve_et_filter) & ~net.valve.opened.values.astype(bool)
-            if mask.any():
-                open_pipes = net.valve.element.values[mask]
-                open_pipes_mask = np.isin(indices[:, INDEX], open_pipes)
-                in_service &= ~open_pipes_mask
 
-        if weight_getter is not None:
-            parameter[:, WEIGHT] = weight_getter[0](net, tab, *weight_getter[1])
-        add_edges(mg, indices, parameter, in_service, net, table_name)
+def _add_branch_edges(mg, net, tab, table_name, from_col, to_col, in_service_name, respect_status,
+                      weight_getter, valve_et_filter):
+    indices, parameter, in_service = init_par(tab, respect_status, in_service_name)
+    indices[:, F_JUNCTION] = tab[from_col].values
+    indices[:, T_JUNCTION] = tab[to_col].values
+
+    if valve_et_filter is not None:
+        mask = (net.valve.et.values == valve_et_filter) & ~net.valve.opened.values.astype(bool)
+        if mask.any():
+            open_pipes = net.valve.element.values[mask]
+            open_pipes_mask = np.isin(indices[:, INDEX], open_pipes)
+            in_service &= ~open_pipes_mask
+
+    if weight_getter is not None:
+        parameter[:, WEIGHT] = weight_getter[0](net, tab, *weight_getter[1])
+    add_edges(mg, indices, parameter, in_service, net, table_name)
 
 
 def init_par(tab, respect_status=True, in_service_col="in_service"):
