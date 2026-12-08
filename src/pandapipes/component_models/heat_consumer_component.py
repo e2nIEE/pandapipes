@@ -185,12 +185,12 @@ class HeatConsumer(BranchWOInternalsComponent):
             t_in  = node_pit[from_nodes, IdxNode.TINIT]
             t_out = b_pit[:, IdxBranch.TOUTINIT]
             df_dm_qetr = -cp * (t_out - t_in)
-            mask_equal = t_out >= t_in
-            mask_zero  = b_pit[:, IdxBranch.QEXT] == 0
-            mask_ign   = mask_equal | mask_zero
+            # A degenerate QE_TR consumer (qext_w == 0, t_out == t_in, or qext_w and t_in - t_out of
+            # opposite signs) has no valid mdot = qext/(cp*(t_in-t_out)) to solve for. A negative
+            # qext_w (heat fed into the water, e.g. a cooling load) with t_out > t_in is valid.
+            mask_ign = b_pit[:, IdxBranch.QEXT] * (t_in - t_out) <= 0
 
-            # A degenerate QE_TR consumer (t_out already >= t_in, or qext_w == 0) has no valid
-            # mdot = qext/(cp*(t_in-t_out)) to solve for - reset MDOTINIT to 0 in the pit itself
+            # For a degenerate consumer, reset MDOTINIT to 0 in the pit itself
             # (not just locally skip it) before it's read below, so a stale mass flow from a
             # prior, non-degenerate iterate can't leak into this branch's own residual (next line)
             # or the node mass-balance residual further down.
