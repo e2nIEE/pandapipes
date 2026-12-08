@@ -6,9 +6,13 @@ import pandas as pd
 import numpy as np
 import os
 from pandapipes import pp_dir
+from pandapipes.constants import NORMAL_PRESSURE, NORMAL_TEMPERATURE
+from pandapipes.idx_branch import IdxBranch
+from pandapipes.idx_node import IdxNode
+from pandapipes.properties.fluids import create_constant_fluid
 from pandapipes.properties.properties_toolbox import calculate_mixture_viscosity, \
     calculate_mixture_molar_mass, calculate_mass_fraction_from_molar_fraction, \
-    calculate_mixture_density, calculate_mixture_heat_capacity
+    calculate_mixture_density, calculate_mixture_heat_capacity, get_branch_real_density
 from scipy.interpolate import interp1d
 
 def test_mixture_viscosity_lgas():
@@ -313,3 +317,21 @@ def save_results(results, path):
                        header=None, sep=' ', comment='#')
     results = pd.DataFrame(results, index=temp[0].astype(int))
     results.to_csv(path, header=None, sep=' ')
+
+
+def test_get_branch_real_density_at_normal_conditions():
+    rho_n = 2.0
+    fluid = create_constant_fluid(fluid_type="gas", density=rho_n, compressibility=0.8)
+
+    node_pit = np.zeros((2, IdxNode.node_cols))
+    node_pit[:, IdxNode.PAMB] = NORMAL_PRESSURE
+    node_pit[:, IdxNode.TINIT] = NORMAL_TEMPERATURE
+
+    branch_pit = np.zeros((1, IdxBranch.branch_cols))
+    branch_pit[0, IdxBranch.FROM_NODE] = 0
+    branch_pit[0, IdxBranch.TO_NODE] = 1
+    branch_pit[0, IdxBranch.TOUTINIT] = NORMAL_TEMPERATURE
+
+    density = get_branch_real_density(fluid, node_pit, branch_pit)
+
+    assert np.allclose(density, [rho_n])

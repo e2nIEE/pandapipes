@@ -236,7 +236,7 @@ def get_net_params(net, stored_data):
                            overwrite=True, warn_on_duplicates=False)
     else:
         fluid.add_property(
-            'compressibility', pandapipes.FluidPropertyLinear(net_params["comp_factor"], 1),
+            'compressibility', pandapipes.FluidPropertyLinear(net_params["comp_factor"], 1, is_k_factor=(state == "gas")),
             overwrite=True, warn_on_duplicates=False)
 
     _add_fluid_to_net(net, fluid, overwrite=True)

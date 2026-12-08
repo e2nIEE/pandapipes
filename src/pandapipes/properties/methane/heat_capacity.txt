@@ -1,4 +1,5 @@
-# temperature in Kelvin, isobaric heat capacity in J/(kg K)
+# Temperature in K, isobaric specific heat capacity in J/(kg K).
+# Values are representative of methane at approximately 1 bar absolute.
 263 2.164303e3
 273 2.181133e3
 283 2.199963e3
