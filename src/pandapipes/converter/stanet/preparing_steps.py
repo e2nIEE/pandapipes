@@ -8,9 +8,8 @@ import numpy as np
 import pandas as pd
 
 import pandapipes
-from pandapipes.properties.fluids import call_lib
 from pandapipes.converter.stanet.table_creation import CLIENT_TYPES_OF_NODES
-from pandapipes.properties.fluids import FluidPropertySutherland, _add_fluid_to_net
+from pandapipes.properties.fluids import FluidPropertySutherland, _add_fluid_to_net, call_lib
 
 try:
     from shapely.geometry import Point, LineString
