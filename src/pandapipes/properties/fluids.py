@@ -129,11 +129,15 @@ class Fluid(JSONSerializableClass):
         return visc_prop.get_at_value(*args)
 
     def get_heat_capacity(self, temperature):
-        """Return the heat capacity at a certain temperature.
+        """Return the specific heat capacity at the given temperature.
 
-        :param temperature: Temperature at which the heat capacity is queried
+        For gases in the fluid library, the value depends only on temperature,
+        independently of the operating pressure. The tables for methane, air
+        and hydrogen approximate the isobaric values at 1 bar absolute.
+
+        :param temperature: Temperature in K
         :type temperature: float
-        :return: Heat capacity at the required temperature
+        :return: Specific heat capacity in J/(kg K)
         """
         return self.get_property("heat_capacity", temperature)
 

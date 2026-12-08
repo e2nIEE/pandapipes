@@ -1,3 +1,5 @@
+# Temperature in K, isobaric specific heat capacity in J/(kg K).
+# Values are representative of air at approximately 1 bar absolute.
 233 1.007e3
 243 1.007e3
 253 1.007e3
