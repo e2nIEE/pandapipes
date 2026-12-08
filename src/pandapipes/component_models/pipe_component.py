@@ -313,6 +313,10 @@ class Pipe(BranchWInternalsComponent):
         pipe_results["VINIT_TO"] = np.zeros((len(v_pipe_idx), 2), dtype=np.float64)
         pipe_results["VINIT_MEAN"] = np.zeros((len(v_pipe_idx), 2), dtype=np.float64)
 
+        if not len(np.atleast_1d(pipe)):
+            # empty selection: arrays are already correctly shaped ((0, 2)).
+            return pipe_results
+
         if np.all(internal_sections[pipe] >= 2):
             fluid = get_fluid(net)
             f, t = get_lookup(net, "branch", "from_to")[cls.table_name()]
@@ -323,10 +327,16 @@ class Pipe(BranchWInternalsComponent):
 
             pipe_lookup_index = get_lookup(net, 'branch', 'index')['pipe'][pipe]
 
-            p_nodes = int_p_lookup[pipe_lookup_index]
-            p_nodes = [np.arange(x, y + 1) for x,y in zip(p_nodes[:, 0], p_nodes[:, 1])]
-            m_nodes = int_v_lookup[pipe_lookup_index]
-            m_nodes = [np.arange(x, y + 1) for x,y in zip(m_nodes[:, 0], m_nodes[:, 1])]
+            # concatenate per-pipe section ranges into one 1-D array aligned with
+            # p_node_idx / v_pipe_idx (np.repeat, same counts); atleast_2d for scalars.
+            p_nodes = np.atleast_2d(int_p_lookup[pipe_lookup_index])
+            p_nodes = np.concatenate(
+                [np.arange(x, y + 1) for x, y in zip(p_nodes[:, 0], p_nodes[:, 1])]
+            )
+            m_nodes = np.atleast_2d(int_v_lookup[pipe_lookup_index])
+            m_nodes = np.concatenate(
+                [np.arange(x, y + 1) for x, y in zip(m_nodes[:, 0], m_nodes[:, 1])]
+            )
 
             v_pipe_data = pipe_pit[m_nodes, IdxBranch.MDOTINIT] / fluid.get_density(NORMAL_TEMPERATURE) / (
                 branch_area(pipe_pit)[m_nodes])
