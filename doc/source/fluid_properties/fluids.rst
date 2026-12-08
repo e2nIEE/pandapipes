@@ -28,6 +28,17 @@ The following fluids currently exist in the library:
       :delim: ;
       :widths: 10, 10, 10
 
+.. note::
+   For gases in the fluid library, pandapipes evaluates the specific
+   isobaric heat capacity at the local temperature, independently of
+   the operating pressure. For methane, air and hydrogen, the tabulated
+   values are close to those at 1 bar absolute.
+
+   At 15 °C, the methane table gives about 2211 J/(kg K). At the same
+   temperature and 70 bar absolute, CoolProp gives about 2797 J/(kg K),
+   approximately 27% higher than the tabulated value.
+
+
 The Fluid Class
 ===============
 
