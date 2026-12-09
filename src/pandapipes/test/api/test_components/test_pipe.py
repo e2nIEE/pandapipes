@@ -47,7 +47,10 @@ def run_pipeflow(fluid):
 
 def _check_internal_results(net, pipe_ids):
     """Validate the [idx, value] arrays from get_internal_results and return them."""
-    sections = net.pipe.loc[pipe_ids, "sections"].to_numpy()
+    # normalize for the sections lookup only -- get_internal_results must receive
+    # the original pipe_ids, so the input normalization under test is exercised.
+    _normalized_pipe_ids = np.atleast_1d(pipe_ids).astype(int)
+    sections = net.pipe.loc[_normalized_pipe_ids, "sections"].to_numpy()
     res = Pipe.get_internal_results(net, pipe_ids)
 
     n_sections = sections.sum()
@@ -220,6 +223,16 @@ def test_get_internal_results_warns_for_too_few_sections(run_pipeflow, caplog):
     for v in res.values():
         assert v.shape[1] == 2
         assert not v.any()
+
+
+def test_get_internal_results_scalar_pipe_id(run_pipeflow):
+    """Pins the int input type: scalar and [scalar] must produce identical results."""
+    net, pipe_ids = run_pipeflow(sections=[4, 4, 4])
+    scalar_id = int(pipe_ids[0])
+    res_scalar = Pipe.get_internal_results(net, scalar_id)
+    res_list = Pipe.get_internal_results(net, [scalar_id])
+    for k in res_scalar:
+        np.testing.assert_array_equal(res_scalar[k], res_list[k])
 
 
 def test_get_internal_results_single_from_multi_pipe_net(run_pipeflow):

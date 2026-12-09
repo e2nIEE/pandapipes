@@ -2,6 +2,8 @@
 # and Energy System Technology (IEE), Kassel, and University of Kassel. All rights reserved.
 # Use of this source code is governed by a BSD-style license that can be found in the LICENSE file.
 
+from collections.abc import Mapping, Sequence
+
 import matplotlib.pyplot as plt
 import numpy as np
 from numpy import dtype
@@ -290,111 +292,126 @@ class Pipe(BranchWInternalsComponent):
                 cls.table_name(), mode)
 
     @classmethod
-    def get_internal_results(cls, net, pipe):
+    def get_internal_results(
+        cls,
+        net,
+        pipe_ids: Sequence[int] | np.ndarray | int,
+    ) -> Mapping[str, np.ndarray]:
         """Retrieve velocity (at to/from node; mean), pressure and temperature of the internal sections of pipes.
 
         The pipes have to have at least 2 internal sections.
 
         :param net: The pandapipes network
         :type net: pandapipesNet
-        :param pipe: indices of pipes to evaluate
-        :type pipe: np.array
+        :param pipe_ids: indices of pipes to evaluate
+        :type pipe_ids: Sequence[int] | np.ndarray | int
         :return: pipe_results
-        :rtype:
+        :rtype: Mapping[str, np.ndarray]
         """
         internal_nodes = cls.get_internal_node_number(net)
         internal_sections = internal_nodes + 1
-        p_node_idx = np.repeat(pipe, internal_nodes[pipe])
-        v_pipe_idx = np.repeat(pipe, internal_sections[pipe])
-        pipe_results = dict()
-        pipe_results["PINIT"] = np.zeros((len(p_node_idx), 2), dtype=np.float64)
-        pipe_results["TINIT"] = np.zeros((len(p_node_idx), 2), dtype=np.float64)
-        pipe_results["VINIT_FROM"] = np.zeros((len(v_pipe_idx), 2), dtype=np.float64)
-        pipe_results["VINIT_TO"] = np.zeros((len(v_pipe_idx), 2), dtype=np.float64)
-        pipe_results["VINIT_MEAN"] = np.zeros((len(v_pipe_idx), 2), dtype=np.float64)
+        # astype(int) is required: an empty list becomes a float64 array, which
+        # cannot index internal_nodes
+        pipe_ids = np.atleast_1d(pipe_ids).astype(int)
+        p_node_idx = np.repeat(pipe_ids, internal_nodes[pipe_ids])
+        v_pipe_idx = np.repeat(pipe_ids, internal_sections[pipe_ids])
 
-        if not len(np.atleast_1d(pipe)):
-            # empty selection: arrays are already correctly shaped ((0, 2)).
-            return pipe_results
+        def _zero_filled_results(
+            n_nodes: int,
+            n_sections: int,
+        ) -> dict[str, np.ndarray]:
+            """Zero-filled (N, 2) float64 arrays for the empty/warning paths."""
+            return {
+                "PINIT": np.zeros((n_nodes, 2)),
+                "TINIT": np.zeros((n_nodes, 2)),
+                "VINIT_FROM": np.zeros((n_sections, 2)),
+                "VINIT_TO": np.zeros((n_sections, 2)),
+                "VINIT_MEAN": np.zeros((n_sections, 2)),
+            }
 
-        if np.all(internal_sections[pipe] >= 2):
-            fluid = get_fluid(net)
-            f, t = get_lookup(net, "branch", "from_to")[cls.table_name()]
-            pipe_pit = net["_pit"]["branch"][f:t, :]
-            node_pit = net["_pit"]["node"]
-            int_p_lookup = net["_lookups"]["internal_nodes"][cls.table_name()]
-            int_v_lookup = net["_lookups"]["internal_branches"][cls.table_name()]
+        if not pipe_ids.size:
+            # empty selection is a valid no-op -- return zero-shaped arrays
+            return _zero_filled_results(len(p_node_idx), len(v_pipe_idx))
 
-            pipe_lookup_index = get_lookup(net, 'branch', 'index')['pipe'][pipe]
-
-            # concatenate per-pipe section ranges into one 1-D array aligned with
-            # p_node_idx / v_pipe_idx (np.repeat, same counts); atleast_2d for scalars.
-            p_nodes = np.atleast_2d(int_p_lookup[pipe_lookup_index])
-            p_nodes = np.concatenate(
-                [np.arange(x, y + 1) for x, y in zip(p_nodes[:, 0], p_nodes[:, 1])]
-            )
-            m_nodes = np.atleast_2d(int_v_lookup[pipe_lookup_index])
-            m_nodes = np.concatenate(
-                [np.arange(x, y + 1) for x, y in zip(m_nodes[:, 0], m_nodes[:, 1])]
-            )
-
-            v_pipe_data = pipe_pit[m_nodes, IdxBranch.MDOTINIT] / fluid.get_density(NORMAL_TEMPERATURE) / (
-                branch_area(pipe_pit)[m_nodes])
-            p_node_data = node_pit[p_nodes, IdxNode.PINIT]
-            t_node_data = node_pit[p_nodes, IdxNode.TINIT]
-
-            gas_mode = fluid.is_gas
-
-            if gas_mode:
-                from_nodes = pipe_pit[m_nodes, IdxBranch.FROM_NODE].astype(np.int32)
-                to_nodes = pipe_pit[m_nodes, IdxBranch.TO_NODE].astype(np.int32)
-                p_from = node_pit[from_nodes, IdxNode.PAMB] + node_pit[from_nodes, IdxNode.PINIT]
-                p_to = node_pit[to_nodes, IdxNode.PAMB] + node_pit[to_nodes, IdxNode.PINIT]
-                p_mean = np.where(p_from == p_to, p_from, 2 / 3 * (p_from ** 3 - p_to ** 3) / (p_from ** 2 - p_to ** 2))
-                normal_z = fluid.get_normal_compressibility()
-                factor = (NORMAL_PRESSURE * node_pit[m_nodes, IdxNode.TINIT] / (NORMAL_TEMPERATURE * normal_z))
-
-                args_from, args_to, args_mean = [p_from], [p_to], [p_mean]
-                if (hasattr(fluid.all_properties["compressibility"], "allow_2d")
-                        and fluid.all_properties["compressibility"].allow_2d):
-                    # TODO: this is only allowed without temperature calculation (assumed for gases)
-                    t_from = node_pit[from_nodes, IdxNode.TINIT]
-                    t_to = node_pit[to_nodes, IdxNode.TINIT]
-                    args_from.append(t_from)
-                    args_to.append(t_to)
-                    args_mean.append((t_from + t_to) / 2)
-
-                normfactor_mean = factor * fluid.get_compressibility(*args_mean) / p_mean
-                normfactor_from = factor * fluid.get_compressibility(*args_from) / p_from
-                normfactor_to = factor * fluid.get_compressibility(*args_to) / p_to
-
-                v_pipe_data_mean = v_pipe_data * normfactor_mean
-                v_pipe_data_from = v_pipe_data * normfactor_from
-                v_pipe_data_to = v_pipe_data * normfactor_to
-
-                pipe_results["VINIT_FROM"][:, 0] = v_pipe_idx
-                pipe_results["VINIT_FROM"][:, 1] = v_pipe_data_from
-                pipe_results["VINIT_TO"][:, 0] = v_pipe_idx
-                pipe_results["VINIT_TO"][:, 1] = v_pipe_data_to
-                pipe_results["VINIT_MEAN"][:, 0] = v_pipe_idx
-                pipe_results["VINIT_MEAN"][:, 1] = v_pipe_data_mean
-            else:
-                pipe_results["VINIT_FROM"][:, 0] = v_pipe_idx
-                pipe_results["VINIT_FROM"][:, 1] = v_pipe_data
-                pipe_results["VINIT_TO"][:, 0] = v_pipe_idx
-                pipe_results["VINIT_TO"][:, 1] = v_pipe_data
-                pipe_results["VINIT_MEAN"][:, 0] = v_pipe_idx
-                pipe_results["VINIT_MEAN"][:, 1] = v_pipe_data
-
-            pipe_results["PINIT"][:, 0] = p_node_idx
-            pipe_results["PINIT"][:, 1] = p_node_data
-            pipe_results["TINIT"][:, 0] = p_node_idx
-            pipe_results["TINIT"][:, 1] = t_node_data
-
-        else:
+        if np.any(internal_sections[pipe_ids] < 2):
             logger.warning("For at least one pipe no internal data is available.")
+            return _zero_filled_results(len(p_node_idx), len(v_pipe_idx))
 
-        return pipe_results
+        f, t = get_lookup(net, "branch", "from_to")[cls.table_name()]
+        pipe_pit = net["_pit"]["branch"][f:t, :]
+        node_pit = net["_pit"]["node"]
+        int_p_lookup = net["_lookups"]["internal_nodes"][cls.table_name()]
+        int_v_lookup = net["_lookups"]["internal_branches"][cls.table_name()]
+
+        pipe_lookup_index = get_lookup(net, "branch", "index")["pipe"][pipe_ids]
+        # concatenate per-pipe section ranges into one 1-D array aligned with
+        # p_node_idx / v_pipe_idx (np.repeat, same counts)
+        p_nodes = int_p_lookup[pipe_lookup_index]
+        p_nodes = np.concatenate(
+            [np.arange(x, y + 1) for x, y in zip(p_nodes[:, 0], p_nodes[:, 1])]
+        )
+        m_nodes = int_v_lookup[pipe_lookup_index]
+        m_nodes = np.concatenate(
+            [np.arange(x, y + 1) for x, y in zip(m_nodes[:, 0], m_nodes[:, 1])]
+        )
+
+        fluid = get_fluid(net)
+        v_pipe_data = (
+            pipe_pit[m_nodes, IdxBranch.MDOTINIT]
+            / fluid.get_density(NORMAL_TEMPERATURE)
+            / (branch_area(pipe_pit)[m_nodes])
+        )
+        p_node_data = node_pit[p_nodes, IdxNode.PINIT]
+        t_node_data = node_pit[p_nodes, IdxNode.TINIT]
+
+        if fluid.is_gas:
+            from_nodes = pipe_pit[m_nodes, IdxBranch.FROM_NODE].astype(np.int32)
+            to_nodes = pipe_pit[m_nodes, IdxBranch.TO_NODE].astype(np.int32)
+            p_from = (
+                node_pit[from_nodes, IdxNode.PAMB] + node_pit[from_nodes, IdxNode.PINIT]
+            )
+            p_to = node_pit[to_nodes, IdxNode.PAMB] + node_pit[to_nodes, IdxNode.PINIT]
+            p_mean = np.where(
+                p_from == p_to,
+                p_from,
+                2 / 3 * (p_from**3 - p_to**3) / (p_from**2 - p_to**2),
+            )
+            normal_z = fluid.get_normal_compressibility()
+            factor = (
+                NORMAL_PRESSURE
+                * node_pit[m_nodes, IdxNode.TINIT]
+                / (NORMAL_TEMPERATURE * normal_z)
+            )
+
+            args_from, args_to, args_mean = [p_from], [p_to], [p_mean]
+            if (
+                hasattr(fluid.all_properties["compressibility"], "allow_2d")
+                and fluid.all_properties["compressibility"].allow_2d
+            ):
+                # TODO: this is only allowed without temperature calculation (assumed for gases)
+                t_from = node_pit[from_nodes, IdxNode.TINIT]
+                t_to = node_pit[to_nodes, IdxNode.TINIT]
+                args_from.append(t_from)
+                args_to.append(t_to)
+                args_mean.append((t_from + t_to) / 2)
+
+            normfactor_mean = factor * fluid.get_compressibility(*args_mean) / p_mean
+            normfactor_from = factor * fluid.get_compressibility(*args_from) / p_from
+            normfactor_to = factor * fluid.get_compressibility(*args_to) / p_to
+
+            v_pipe_data_mean = v_pipe_data * normfactor_mean
+            v_pipe_data_from = v_pipe_data * normfactor_from
+            v_pipe_data_to = v_pipe_data * normfactor_to
+        else:
+            v_pipe_data_from = v_pipe_data_to = v_pipe_data_mean = v_pipe_data
+
+        return {
+            "PINIT": np.column_stack((p_node_idx, p_node_data)),
+            "TINIT": np.column_stack((p_node_idx, t_node_data)),
+            "VINIT_FROM": np.column_stack((v_pipe_idx, v_pipe_data_from)),
+            "VINIT_TO": np.column_stack((v_pipe_idx, v_pipe_data_to)),
+            "VINIT_MEAN": np.column_stack((v_pipe_idx, v_pipe_data_mean)),
+        }
 
     @classmethod
     def plot_pipe(cls, net, pipe, pipe_results):
