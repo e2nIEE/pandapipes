@@ -205,7 +205,7 @@ class Junction(NodeComponent):
         fluid = get_fluid(net)
         if isinstance(fluid, Fluid) and fluid.name == "water" and fluid.fluid_type == "liquid":
             active_junctions = get_lookup(net, "node", "active_hydraulics")[f:t]
-            if mode != "hydraulics":
+            if sim_mode != SimMode.HYD:
                 active_junctions = active_junctions & get_lookup(net, "node", "active_heat_transfer")[f:t]
 
             active_pit = junction_pit[active_junctions]
