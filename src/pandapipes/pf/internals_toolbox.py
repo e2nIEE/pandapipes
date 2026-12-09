@@ -3,19 +3,13 @@
 # Use of this source code is governed by a BSD-style license that can be found in the LICENSE file.
 
 import numpy as np
-import logging
 
 from pandapipes.idx_branch import IdxBranch
 
 try:
     from numba import jit
-    numba_installed = True
 except ImportError:
     from pandapower.pf.no_numba import jit
-    numba_installed = False
-
-
-logger = logging.getLogger(__name__)
 
 
 def branch_area(branch_pit):
@@ -140,26 +134,6 @@ def _sum_by_group_numba(indices, *values):
         return tuple([new_ind.astype(ind_dt)]
                      + [new_arr[:, i].astype(dtypes[i]) for i in range(len(values))])
     return _sum_by_group_np(indices, *values)
-
-def _sum_by_group(use_numba, indices, *values):
-    """Auxiliary function to sum up values by some given indices (both as numpy arrays).
-
-    :param use_numba:
-    :type use_numba:
-    :param indices:
-    :type indices:
-    :param values:
-    :type values:
-    :return:
-    :rtype:
-    """
-    if not use_numba:
-        return _sum_by_group_np(indices, *values)
-    elif not numba_installed:
-        logger.info("The numba import did not work out, it will not be used.")
-        return _sum_by_group_np(indices, *values)
-    else:
-        return _sum_by_group_numba(indices, *values)
 
 
 def select_from_pit(table_index_array, input_array, data):
