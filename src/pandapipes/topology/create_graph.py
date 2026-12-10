@@ -181,7 +181,7 @@ def add_branch_component(comp, mg, net, table_name, include_comp, respect_status
             tab = tab[tab["et"].values == "ju"]
         in_service_name = comp.active_identifier()
         # one edge per (from, to) column pair; components spanning more junctions have several
-        for from_col, to_col in zip(*comp.from_to_node_col_tuples()):
+        for from_col, to_col in comp.from_to_node_col_tuples():
             _add_branch_edges(mg, net, tab, table_name, from_col, to_col, in_service_name,
                               respect_status, weight_getter, valve_et_filter)
 

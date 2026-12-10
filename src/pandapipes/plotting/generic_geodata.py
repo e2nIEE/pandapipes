@@ -61,7 +61,7 @@ def build_igraph_from_ppipes(net, junctions=None, weight_column_lookup="length_k
         if not issubclass(comp, BranchComponent) or net[tbl].empty:
             continue
         # one edge set per (from, to) column pair
-        for fjc, tjc in zip(*comp.from_to_node_col_tuples()):
+        for fjc, tjc in comp.from_to_node_col_tuples():
             mask = _get_element_mask_from_nodes(net, tbl, [fjc, tjc], junctions)
             if tbl not in ignore_in_service_branch_elements:
                 active_col = comp.active_identifier()
