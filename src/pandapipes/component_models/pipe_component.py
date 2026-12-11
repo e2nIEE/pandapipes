@@ -23,6 +23,8 @@ from pandapipes.pf.pipeflow_setup import get_fluid, get_lookup, get_net_option, 
 from pandapipes.pf.result_extraction import extract_branch_results_with_internals, \
     extract_branch_results_without_internals
 from pandapipes.pf.system_index import BaseSystemIndex, PitEntries
+from pandapipes.pf.pipeflow_setup import branches_not_zero_flow
+from pandapipes.properties.properties_toolbox import get_branch_cp
 
 try:
     import pandaplan.core.pplog as logging
@@ -257,10 +259,10 @@ class Pipe(BranchWInternalsComponent):
         if get_fluid(net).is_gas:
             output = ["v_from_m_per_s", "v_to_m_per_s", "v_mean_m_per_s", "p_from_bar", "p_to_bar", "t_from_k",
                       "t_to_k", "t_outlet_k", "mdot_from_kg_per_s", "mdot_to_kg_per_s", "vdot_norm_m3_per_s",
-                      "reynolds", "lambda", "normfactor_from", "normfactor_to", "dp_friction_loss_bar"]
+                      "reynolds", "lambda", "normfactor_from", "normfactor_to", "dp_friction_loss_bar", "heat_loss_w"]
         else:
             output = ["v_mean_m_per_s", "p_from_bar", "p_to_bar", "t_from_k", "t_to_k", "t_outlet_k",
-                      "mdot_from_kg_per_s", "mdot_to_kg_per_s", "vdot_m3_per_s", "reynolds", "lambda", "dp_friction_loss_bar"]
+                      "mdot_from_kg_per_s", "mdot_to_kg_per_s", "vdot_m3_per_s", "reynolds", "lambda", "dp_friction_loss_bar", "heat_loss_w"]
         return output, True
 
     @classmethod
@@ -288,6 +290,43 @@ class Pipe(BranchWInternalsComponent):
             required_results_ht = res_nodes_from_ht + res_nodes_to_ht + res_branch_ht
             extract_branch_results_without_internals(net, branch_results, required_results_hyd, required_results_ht,
                 cls.table_name(), mode)
+
+        if (    cls.table_name() == "pipe"
+                and mode in ("heat", "sequential", "bidirectional")
+                and not options["transient"]
+        ):
+            cls._extract_steady_heat_loss(net)
+
+    @classmethod
+    def _extract_steady_heat_loss(cls, net):
+        table_name = cls.table_name()
+        start, end = get_lookup(net, "branch", "from_to")[table_name]
+        active = get_lookup(net, "branch", "active_heat_transfer")[start:end]
+        if not active.any():
+            return
+
+        pipe_pit = net["_pit"]["branch"][start:end]
+        node_pit = net["_pit"]["node"]
+        valid_mass_flow = active & np.isfinite(pipe_pit[:, IdxBranch.MDOTINIT])
+        flowing = valid_mass_flow & branches_not_zero_flow(pipe_pit)
+        flow_pit = pipe_pit[flowing]
+        inlet_temperature = node_pit[get_from_nodes_corrected(flow_pit), IdxNode.TINIT]
+        ambient_temperature = flow_pit[:, IdxBranch.TEXT]
+        mass_flow = np.abs(flow_pit[:, IdxBranch.MDOTINIT])
+        heat_capacity_rate = mass_flow * get_branch_cp(get_fluid(net), node_pit, flow_pit)
+        conductance = (flow_pit[:, IdxBranch.U] * np.pi * flow_pit[:, IdxBranch.DO]
+                       * flow_pit[:, IdxBranch.LENGTH])
+
+        section_losses = np.full(len(pipe_pit), np.nan)
+        section_losses[valid_mass_flow] = 0.0
+        section_losses[flowing] = (
+            heat_capacity_rate * (inlet_temperature - ambient_temperature)
+            * -np.expm1(-conductance / heat_capacity_rate)
+        )
+
+        sections = cls.get_internal_branch_number(net)
+        first_sections = np.cumsum(sections) - sections
+        net["res_pipe"]["heat_loss_w"] = np.add.reduceat(section_losses, first_sections)
 
     @classmethod
     def get_internal_results(cls, net, pipe):
