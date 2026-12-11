@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 
 import pandapipes
+from pandapipes.enums import PhysDomain
 
 MDOT = [3, 2]
 QEXT = [150000, 75000]
@@ -232,7 +233,8 @@ def test_heat_consumer_qe_tr_degenerate_ignores_stale_mdot():
 
     sys_idx = HydraulicSystemIndex(node_pit, branch_pit)
     registry = ComponentRegistry()
-    HeatConsumer.register_equations(net, branch_pit, node_pit, sys_idx, registry, mode="hydraulics")
+    HeatConsumer.register_equations(net, branch_pit, node_pit, sys_idx, registry,
+                                    domain=PhysDomain.HYD)
 
     branch_eq_row = sys_idx.idx(HydVarEq.BRANCH, np.array([f], dtype=np.int32))[0]
     residual = next(eq.residual_data[eq.residual_rows == branch_eq_row][0]

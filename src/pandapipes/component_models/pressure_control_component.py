@@ -26,6 +26,7 @@ from pandapipes.pf.system_index import (
     ComponentEquations, HydVarEq, PitEntries, PitWriteMode,
 )
 from pandapipes.properties.fluids import get_fluid
+from pandapipes.enums import SimMode, PhysDomain
 
 
 class PressureControlComponent(BranchWOInternalsComponent):
@@ -113,10 +114,11 @@ class PressureControlComponent(BranchWOInternalsComponent):
         component_pits[cls.table_name()] = pc_array
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode) -> None:
-        if mode == "hydraulics":
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry,
+                           domain: PhysDomain) -> None:
+        if domain == PhysDomain.HYD:
             cls._register_hydraulic_equations(net, branch_pit, node_pit, sys_idx, registry)
-        elif mode == "heat_transfer":
+        elif domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod
@@ -204,11 +206,25 @@ class PressureControlComponent(BranchWOInternalsComponent):
         register_node_thermal_equation(sys_idx, registry, branch_idx, tn, dfnt_dt, dfnt_dtout, fnt)
 
     @classmethod
-    def extract_results(cls, net, options, branch_results, mode):
+    def extract_results(cls, net, options, branch_results, sim_mode: SimMode):
+        """
+        Class method to extract pipeflow results from the internal structure into the results table.
+
+        :param net: The pandapipes network
+        :type net: pandapipesNet
+        :param options: pipeflow options
+        :type options: dict
+        :param branch_results: important branch results
+        :type branch_results: dict
+        :param sim_mode: Simulation mode determining which results to extract.
+        :type sim_mode: SimMode
+        :return: No Output.
+        :rtype: None
+        """
         required_results_hyd, required_results_ht = standard_branch_wo_internals_result_lookup(net)
 
         extract_branch_results_without_internals(net, branch_results, required_results_hyd,
-                                                 required_results_ht, cls.table_name(), mode)
+                                                 required_results_ht, cls.table_name(), sim_mode)
 
         res_table = net["res_" + cls.table_name()]
         f, t = get_lookup(net, "branch", "from_to")[cls.table_name()]
