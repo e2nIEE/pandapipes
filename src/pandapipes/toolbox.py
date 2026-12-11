@@ -9,6 +9,8 @@ import warnings
 import numpy as np
 import pandas as pd
 from networkx import has_path
+from shapely.geometry import LineString
+from shapely.ops import substring
 from pandapower.auxiliary import get_indices
 from pandapower.toolbox import dataframes_equal
 from pandapower.toolbox.result_info import clear_result_tables
@@ -526,9 +528,105 @@ def check_pressure_controllability(net, to_junction, controlled_junction):
 #     logger.info("dropped %d %s elements with %d switches" % (len(trafos), table, num_switches))
 
 
-pit_types = {IdxNode.P: "P", IdxNode.L: "L", IdxNode.T: "T", IdxNode.PC: "PC"}
-int_cols = ["FROM_NODE", "TO_NODE", "ELEMENT_IDX"]
-bool_cols = ["ACTIVE"]
+def split_pipe(net, pipe_idx, position_along_pipe=0.5, new_pipe_prefix="split"):
+    """Splits a pipe into several pipes by inserting new junctions.
+
+    :param position_along_pipe: float or list of floats (>0, <1), relative positions seen from
+        the from_junction (0 = from_junction, 1 = to_junction), always related to the
+        original pipe. Example: [1/3, 2/3] splits the pipe into 3 equally long parts.
+    :return: if a single float is given: (new_pipe_idx, new_junction_idx);
+        if a list is given: (list of new pipe indices, list of new junction indices)
+    """
+    single = np.isscalar(position_along_pipe)
+    positions = sorted(float(x) for x in np.atleast_1d(position_along_pipe))
+    assert len(positions) > 0, "At least one position is required."
+    assert all(0 < x < 1 for x in positions), "Positions are relative and must be > 0 and < 1."
+    assert len(set(positions)) == len(positions), "Positions must be unique."
+
+    if new_pipe_prefix is not None and len(new_pipe_prefix):
+        new_pipe_prefix = new_pipe_prefix + "_"
+
+    old_fj = int(net.pipe.at[pipe_idx, "from_junction"])
+    old_tj = int(net.pipe.at[pipe_idx, "to_junction"])
+    orig_length = net.pipe.at[pipe_idx, "length_km"]
+    std_type = net.pipe.at[pipe_idx, "std_type"]
+
+    # pipe geodata (optional)
+    line = None
+    if "pipe_geodata" in net and pipe_idx in net.pipe_geodata.index:
+        line = LineString(net.pipe_geodata.at[pipe_idx, "coords"])
+
+    has_junc_geo = (old_fj in net.junction_geodata.index and old_tj in net.junction_geodata.index
+                    and not net.junction_geodata.loc[[old_fj, old_tj], ["x", "y"]].isna().any().any())
+
+    # 1. create all new junctions (interpolated from the ORIGINAL junctions)
+    param = ["pn_bar", "tfluid_k", "height_m"]
+    new_juncs = []
+    for i, p in enumerate(positions):
+        jparams = (net.junction.loc[old_fj, param] * (1 - p)
+                   + net.junction.loc[old_tj, param] * p).to_dict()
+        suffix = f"_{i}" if len(positions) > 1 else ""
+        jparams["name"] = f"{new_pipe_prefix}{pipe_idx}{suffix}"
+
+        if line is not None:
+            pt = line.interpolate(p, normalized=True)
+            jparams["geodata"] = (pt.x, pt.y)
+        elif has_junc_geo:
+            gd = net.junction_geodata
+            jparams["geodata"] = (gd.at[old_fj, "x"] * (1 - p) + gd.at[old_tj, "x"] * p,
+                                  gd.at[old_fj, "y"] * (1 - p) + gd.at[old_tj, "y"] * p)
+        new_juncs.append(pandapipes.create_junction(net, **jparams))
+
+    # 2. create new pipes (all parts except the first one)
+    pipe_parameters = net.pipe.loc[pipe_idx].to_dict()
+    for rmv in ["name", "from_junction", "to_junction", "std_type"]:
+        pipe_parameters.pop(rmv)
+
+    bounds = [0.0] + positions + [1.0]
+    from_juncs = new_juncs            # new pipe i starts at new junction i
+    to_juncs = new_juncs[1:] + [old_tj]
+    new_pipes = []
+    for i in range(len(positions)):
+        start, end = bounds[i + 1], bounds[i + 2]
+        pp = dict(pipe_parameters)
+        pp["length_km"] = orig_length * (end - start)
+        if line is not None:
+            pp["geodata"] = list(substring(line, start, end, normalized=True).coords)
+        suffix = f"_{i}" if len(positions) > 1 else ""
+        idx = pandapipes.create_pipe_from_parameters(
+            net, from_junction=from_juncs[i], to_junction=to_juncs[i],
+            name=f"{new_pipe_prefix}{pipe_idx}{suffix}", **pp)
+        net.pipe.loc[idx, "std_type"] = std_type
+        new_pipes.append(idx)
+
+    # 3. shorten original pipe (first part) and reroute it
+    net.pipe.loc[pipe_idx, "to_junction"] = new_juncs[0]
+    net.pipe.loc[pipe_idx, "length_km"] = orig_length * positions[0]
+    if line is not None:
+        net.pipe_geodata.at[pipe_idx, "coords"] = list(
+            substring(line, 0, positions[0], normalized=True).coords)
+
+    if single:
+        return new_pipes[0], new_juncs[0]
+    return new_pipes, new_juncs
+
+
+node_pit_indices = {
+    IdxNode.TABLE_IDX: "TABLE_IDX",
+    IdxNode.ELEMENT_IDX: "ELEMENT_IDX",
+    IdxNode.NODE_TYPE: "NODE_TYPE",
+    IdxNode.NODE_TYPE_T: "NODE_TYPE_T",
+    IdxNode.ACTIVE: "ACTIVE",
+    IdxNode.HEIGHT: "HEIGHT",
+    IdxNode.PAMB: "PAMB",
+    IdxNode.LOAD: "LOAD",
+    IdxNode.LOAD_T: "LOAD_T",
+    IdxNode.INFEED: "INFEED",
+    IdxNode.PINIT: "PINIT",
+    IdxNode.TINIT: "TINIT",
+    IdxNode.MDOTSLACKINIT: "MDOTSLACKINIT",
+    IdxNode.COUNT_VAR_MASS_SLACK: "COUNT_VAR_MASS_SLACK",
+}
 
 
 def get_pit_lookup(pit_type="node"):
@@ -558,6 +656,10 @@ def get_pit_lookup(pit_type="node"):
             idx_lookup[lookup_type][int(part2.strip())] = part1.strip()
     return idx_lookup
 
+
+pit_types = {IdxNode.P: "P", IdxNode.L: "L", IdxNode.T: "T", IdxNode.PC: "PC"}
+int_cols = ["FROM_NODE", "TO_NODE", "ELEMENT_IDX"]
+bool_cols = ["ACTIVE"]
 
 def get_internal_tables_pandas(net, convert_types=True):
     """Convert the internal structure (pit) for nodes and branches into readable pandas DataFrames.
