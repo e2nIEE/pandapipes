@@ -170,3 +170,26 @@ def test_zero_flow_pipes(use_numba):
     pandapipes.pipeflow(net, mode='bidirectional', iter=5, use_numba=use_numba)
     assert net.res_pipe.t_outlet_k.at[1] == 293.15
     assert net.res_junction.t_k.at[2] == 293.15
+
+@pytest.mark.parametrize("sections", [1, 4])
+def test_steady_pipe_heat_loss(use_numba, sections):
+    heat_capacity = 4200.0
+
+    net = pandapipes.create_empty_network(fluid= "water")
+    pandapipes.create_constant_property(net, "heat_capacity", heat_capacity, warn_on_duplicates=False)
+    j1 = pandapipes.create_junction(net, pn_bar=5, tfluid_k=353.15)
+    j2 = pandapipes.create_junction(net, pn_bar=5, tfluid_k=293.15)
+    pipe = pandapipes.create_pipe_from_parameters(
+        net, j1, j2, length_km=1.0, inner_diameter_mm=100.0,
+        k_mm=0.1, sections=sections, u_w_per_m2k=5.0, text_k=293.15,
+    )
+    pandapipes.create_ext_grid(net, j1, p_bar=5, t_k=353.15, type="pt")
+    pandapipes.create_sink(net, j2, mdot_kg_per_s=2.0)
+
+    pandapipes.pipeflow(net, mode="sequential", transient=False, use_numba=use_numba)
+
+    outlet_temperature = net.res_pipe.at[pipe, "t_outlet_k"]
+    expected_heat_loss = 2.0 * heat_capacity * (353.15 - outlet_temperature)
+
+    assert expected_heat_loss > 0
+    assert net.res_pipe.at[pipe, "heat_loss_w"] == pytest.approx(expected_heat_loss, rel=1e-5)
