@@ -35,7 +35,13 @@ classifiers = [
 dependencies = [
     "pandapower == 3.3.3",
     "matplotlib",
+    "networkx",
+    "numpy",
+    "packaging",
+    "pandas",
+    "scipy",
     "shapely",
+    "tqdm",
 ]
 keywords = [
     "network", "analysis", "optimization", "automation", "grid", "energy", "engineering",
