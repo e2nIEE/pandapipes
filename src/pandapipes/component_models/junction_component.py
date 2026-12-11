@@ -17,7 +17,7 @@ from pandapipes.pf.derivative_calculation import calculate_derivatives_node_ther
 from pandapipes.pf.system_index import PitEntries, ComponentEquations, ThermVarEq
 from pandapipes.pf.pipeflow_setup import add_table_lookup, get_table_number, \
     get_lookup, get_net_option, is_transient_warm_start
-from pandapipes.enums import SimMode
+from pandapipes.enums import SimMode, PhysDomain
 
 from pandapipes.properties.fluids import Fluid, get_fluid
 from pandapipes.properties.properties_toolbox import water_saturation_temperature_k
@@ -104,8 +104,9 @@ class Junction(NodeComponent):
             )))
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode) -> None:
-        if mode == "heat_transfer":
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry,
+                           domain: PhysDomain) -> None:
+        if domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod

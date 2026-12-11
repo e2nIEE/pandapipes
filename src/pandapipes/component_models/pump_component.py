@@ -32,7 +32,7 @@ from pandapipes.pf.internals_toolbox import get_from_nodes_corrected, get_to_nod
 from pandapipes.pf.pipeflow_setup import get_fluid, get_net_option, get_lookup, is_transient_warm_start
 from pandapipes.pf.result_extraction import extract_branch_results_without_internals
 from pandapipes.pf.system_index import PitEntries
-from pandapipes.enums import SimMode
+from pandapipes.enums import SimMode, PhysDomain
 
 try:
     import pandaplan.core.pplog as logging
@@ -107,10 +107,11 @@ class Pump(BranchWOInternalsComponent):
             component_pits[cls.table_name()] = pump_array
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode) -> None:
-        if mode == "hydraulics":
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry,
+                           domain: PhysDomain) -> None:
+        if domain == PhysDomain.HYD:
             cls._register_hydraulic_equations(net, branch_pit, node_pit, sys_idx, registry)
-        elif mode == "heat_transfer":
+        elif domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod

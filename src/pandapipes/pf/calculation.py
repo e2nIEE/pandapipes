@@ -368,7 +368,7 @@ def solve_hydraulics(net):
     eq_registry = ComponentRegistry()
 
     for comp in net['component_list']:
-        comp.register_equations(net, branch_pit, node_pit, sys_idx, eq_registry, mode=PhysDomain.HYD)
+        comp.register_equations(net, branch_pit, node_pit, sys_idx, eq_registry, domain=PhysDomain.HYD)
 
     sz = sys_idx.size()
     rows, cols, data, epsilon = eq_registry.assemble(sz)
@@ -416,7 +416,7 @@ def solve_temperature(net):
     eq_registry = ComponentRegistry()
 
     for comp in net['component_list']:
-        comp.register_equations(net, branch_pit, node_pit, sys_idx, eq_registry, mode=PhysDomain.HEAT)
+        comp.register_equations(net, branch_pit, node_pit, sys_idx, eq_registry, domain=PhysDomain.HEAT)
 
     t_init_old = node_pit[:, IdxNode.TINIT].copy()
     t_out_old = branch_pit[:, IdxBranch.TOUTINIT].copy()

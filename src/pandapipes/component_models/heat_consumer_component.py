@@ -144,10 +144,11 @@ class HeatConsumer(BranchWOInternalsComponent):
         component_pits[cls.table_name()] = consumer_array
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode) -> None:
-        if mode == "hydraulics":
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry,
+                           domain: PhysDomain) -> None:
+        if domain == PhysDomain.HYD:
             cls._register_hydraulic_equations(net, branch_pit, node_pit, sys_idx, registry)
-        elif mode == "heat_transfer":
+        elif domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod

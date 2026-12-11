@@ -3,7 +3,7 @@
 # Use of this source code is governed by a BSD-style license that can be found in the LICENSE file.
 
 from pandapipes.component_models.component_toolbox import init_results_element
-from pandapipes.enums import SimMode
+from pandapipes.enums import SimMode, PhysDomain
 
 try:
     import pandaplan.core.pplog as logging
@@ -111,7 +111,25 @@ class Component(metaclass=ComponentMeta):
         pass
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode):
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, domain: PhysDomain):
+        """Register this component's equations for one physical domain.
+
+        Called once per domain being solved, so a component only registers the equation
+        blocks that belong to ``domain``.
+
+        :param net: The pandapipes network
+        :type net: pandapipesNet
+        :param branch_pit: The active branch pit
+        :type branch_pit: np.ndarray
+        :param node_pit: The active node pit
+        :type node_pit: np.ndarray
+        :param sys_idx: Index layout of the system currently being assembled
+        :type sys_idx: BaseSystemIndex
+        :param registry: Registry collecting the assembled equation blocks
+        :type registry: ComponentRegistry
+        :param domain: The physical domain of the calculation
+        :type domain: PhysDomain
+        """
         pass
 
     @classmethod

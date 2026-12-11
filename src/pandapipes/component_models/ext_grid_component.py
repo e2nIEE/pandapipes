@@ -10,7 +10,7 @@ from pandapipes.component_models.component_toolbox import build_pit_entries, get
 from pandapipes.pf.pipeflow_setup import get_lookup
 from pandapipes.idx_node import IdxNode
 from pandapipes.pf.system_index import ComponentEquations, EqWriteMode, PitEntries, PitWriteMode, HydVarEq, ThermVarEq
-from pandapipes.enums import SimMode
+from pandapipes.enums import SimMode, PhysDomain
 
 try:
     import pandaplan.core.pplog as logging
@@ -124,10 +124,11 @@ class ExtGrid(NodeElementComponent):
             mode=PitWriteMode.ADDITIVE))
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode):
-        if mode == "hydraulics":
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry,
+                           domain: PhysDomain):
+        if domain == PhysDomain.HYD:
             cls._register_hydraulic_equations(net, branch_pit, node_pit, sys_idx, registry)
-        elif mode == "heat_transfer":
+        elif domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod

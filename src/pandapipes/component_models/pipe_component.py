@@ -23,7 +23,7 @@ from pandapipes.pf.pipeflow_setup import get_fluid, get_lookup, get_net_option, 
 from pandapipes.pf.result_extraction import extract_branch_results_with_internals, \
     extract_branch_results_without_internals
 from pandapipes.pf.system_index import BaseSystemIndex, PitEntries
-from pandapipes.enums import SimMode
+from pandapipes.enums import SimMode, PhysDomain
 
 try:
     import pandaplan.core.pplog as logging
@@ -190,10 +190,10 @@ class Pipe(BranchWInternalsComponent):
 
     @classmethod
     def register_equations(cls, net, branch_pit, node_pit,
-                           sys_idx: BaseSystemIndex, registry, mode) -> None:
-        if mode == "hydraulics":
+                           sys_idx: BaseSystemIndex, registry, domain: PhysDomain) -> None:
+        if domain == PhysDomain.HYD:
             cls._register_hydraulic_equations(net, branch_pit, node_pit, sys_idx, registry)
-        elif mode == "heat_transfer":
+        elif domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod
