@@ -612,20 +612,20 @@ def split_pipe(net, pipe_idx, position_along_pipe=0.5, new_pipe_prefix="split"):
 
 
 node_pit_indices = {
-    TABLE_IDX_NODE: "TABLE_IDX",
-    ELEMENT_IDX_NODE: "ELEMENT_IDX",
-    NODE_TYPE_NODE: "NODE_TYPE",
-    ACTIVE_NODE: "ACTIVE",
-    RHO_NODE: "RHO",
-    PINIT_NODE: "PINIT",
-    LOAD_NODE: "LOAD",
-    HEIGHT_NODE: "HEIGHT",
-    TINIT_NODE: "TINIT",
-    PAMB_NODE: "PAMB",
-    LOAD_T_NODE: "LOAD_T",
-    NODE_TYPE_T_NODE: "NODE_TYPE_T",
-    EXT_GRID_OCCURENCE_NODE: "EXT_GRID_OCCURENCE",
-    EXT_GRID_OCCURENCE_T_NODE: "EXT_GRID_OCCURENCE_T",
+    IdxNode.TABLE_IDX: "TABLE_IDX",
+    IdxNode.ELEMENT_IDX: "ELEMENT_IDX",
+    IdxNode.NODE_TYPE: "NODE_TYPE",
+    IdxNode.NODE_TYPE_T: "NODE_TYPE_T",
+    IdxNode.ACTIVE: "ACTIVE",
+    IdxNode.HEIGHT: "HEIGHT",
+    IdxNode.PAMB: "PAMB",
+    IdxNode.LOAD: "LOAD",
+    IdxNode.LOAD_T: "LOAD_T",
+    IdxNode.INFEED: "INFEED",
+    IdxNode.PINIT: "PINIT",
+    IdxNode.TINIT: "TINIT",
+    IdxNode.MDOTSLACKINIT: "MDOTSLACKINIT",
+    IdxNode.COUNT_VAR_MASS_SLACK: "COUNT_VAR_MASS_SLACK",
 }
 
 
