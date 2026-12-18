@@ -173,7 +173,7 @@ class Pipe(BranchWInternalsComponent):
 
             registry.add(PitEntries(*build_pit_entries(
                 rows,
-                [IdxBranch.FROM_NODE, IdxBranch.TO_NODE, IdxBranch.LENGTH, IdxBranch.K, IdxBranch.ALPHA, IdxBranch.TEXT, IdxBranch.TOUTINIT],
+                [IdxBranch.FROM_NODE, IdxBranch.TO_NODE, IdxBranch.LENGTH, IdxBranch.K, IdxBranch.U, IdxBranch.TEXT, IdxBranch.TOUTINIT],
                 [from_nodes.astype(float), to_nodes.astype(float),
                  length_vals, k_vals, alpha_vals, text_vals, toutinit_vals],
             )))
@@ -341,7 +341,8 @@ class Pipe(BranchWInternalsComponent):
                 p_from = node_pit[from_nodes, IdxNode.PAMB] + node_pit[from_nodes, IdxNode.PINIT]
                 p_to = node_pit[to_nodes, IdxNode.PAMB] + node_pit[to_nodes, IdxNode.PINIT]
                 p_mean = np.where(p_from == p_to, p_from, 2 / 3 * (p_from ** 3 - p_to ** 3) / (p_from ** 2 - p_to ** 2))
-                factor = NORMAL_PRESSURE * node_pit[m_nodes, IdxNode.TINIT] / NORMAL_TEMPERATURE
+                normal_z = fluid.get_normal_compressibility()
+                factor = (NORMAL_PRESSURE * node_pit[m_nodes, IdxNode.TINIT] / (NORMAL_TEMPERATURE * normal_z))
 
                 args_from, args_to, args_mean = [p_from], [p_to], [p_mean]
                 if (hasattr(fluid.all_properties["compressibility"], "allow_2d")
