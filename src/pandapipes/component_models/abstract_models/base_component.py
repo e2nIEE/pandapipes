@@ -39,6 +39,27 @@ class Component(metaclass=ComponentMeta):
         raise NotImplementedError
 
     @classmethod
+    def couple_connectivity(cls, net, nodes_connected, branches_connected):  # pylint: disable=unused-argument
+        """Hook of the connectivity check for components whose branches depend on each other.
+
+        Called after each connectivity search. A component that finds its branches coupled in a way
+        the search can't see (e.g. a branch without a path to a slack that must switch off the
+        slack of another branch) returns what has to be taken out; the search is then repeated
+        until no component asks for further changes.
+
+        :param net: The pandapipes network
+        :type net: pandapipesNet
+        :param nodes_connected: nodes reached by the last search, over the node pit
+        :type nodes_connected: np.array(bool)
+        :param branches_connected: branches reached by the last search, over the branch pit
+        :type branches_connected: np.array(bool)
+        :return: (branches_off, slack_nodes_off) as boolean masks over the branch and the node pit,
+            or None if nothing has to be taken out (default)
+        :rtype: tuple(np.array(bool), np.array(bool)) or None
+        """
+        return None
+
+    @classmethod
     def create_node_lookups(cls, net, ft_lookups, table_lookup, idx_lookups, current_start,
                             current_table, internals):
         """Function which creates node lookups.
