@@ -241,6 +241,37 @@ def test_heat_consumer_qe_tr_degenerate_ignores_stale_mdot():
     assert residual == 0.0
     assert branch_pit[f, IdxBranch.MDOTINIT] == 0.0
 
+
+def _cooling_net():
+    """A cold loop: 6 degC supply, one consumer that heats the water (a cooling load)."""
+    net = pandapipes.create_empty_network("net", add_stdtypes=False, fluid="water")
+    juncs = pandapipes.create_junctions(net, 4, pn_bar=5, tfluid_k=279.15, system=["flow"] * 2 + ["return"] * 2)
+    pandapipes.create_pipes_from_parameters(net, juncs[[0, 2]], juncs[[1, 3]], k_mm=0.1, length_km=0.5,
+                                            inner_diameter_mm=200, system=["flow", "return"])
+    pandapipes.create_circ_pump_const_pressure(net, juncs[3], juncs[0], 5, 2, 279.15, type='pt')
+    return net, juncs
+
+
+def test_heat_consumer_qe_tr_negative_qext(use_numba):
+    """A negative qext_w (heat fed into the water, e.g. a district cooling load) with a return
+    temperature above the supply has a valid, positive mass flow qext / (cp * (t_in - t_out)).
+    The QE_TR degenerate check used to look only at t_out >= t_in, forced the mass flow to 0
+    and the pipeflow never converged."""
+    net_tr, juncs = _cooling_net()
+    pandapipes.create_heat_consumer(net_tr, juncs[1], juncs[2], qext_w=-150000, treturn_k=285.15)
+    pandapipes.pipeflow(net_tr, mode="bidirectional", use_numba=use_numba)
+
+    net_dt, juncs = _cooling_net()
+    pandapipes.create_heat_consumer(net_dt, juncs[1], juncs[2], qext_w=-150000, deltat_k=-6)
+    pandapipes.pipeflow(net_dt, mode="bidirectional", use_numba=use_numba)
+
+    res_tr, res_dt = net_tr.res_heat_consumer.iloc[0], net_dt.res_heat_consumer.iloc[0]
+    assert res_tr.mdot_from_kg_per_s > 0
+    assert res_tr.t_to_k == pytest.approx(285.15)
+    assert res_tr.mdot_from_kg_per_s == pytest.approx(res_dt.mdot_from_kg_per_s, rel=1e-6)
+    assert res_tr.t_to_k == pytest.approx(res_dt.t_to_k, abs=1e-6)
+
+
 def test_heat_consumer_result_extraction():
     net = pandapipes.create_empty_network("net", add_stdtypes=False, fluid="water")
 
