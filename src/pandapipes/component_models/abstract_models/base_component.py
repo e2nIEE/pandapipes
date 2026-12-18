@@ -39,8 +39,7 @@ class Component(metaclass=ComponentMeta):
         raise NotImplementedError
 
     @classmethod
-    def couple_connectivity(cls, net, nodes_connected,  # pylint: disable=unused-argument
-                            branches_connected):
+    def couple_connectivity(cls, net, nodes_connected, branches_connected):  # pylint: disable=unused-argument
         """Hook of the connectivity check for components whose branches depend on each other.
 
         Called after each connectivity search. A component that finds its branches coupled in a way
