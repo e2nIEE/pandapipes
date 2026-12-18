@@ -3,6 +3,8 @@ Change Log
 [0.x.x] - 20xx-xx-xx
 -------------------------------
 - [ADDED] WorstPointPressureDropController for district heating networks. It keeps the pressure difference at the worst point (heat consumer with the lowest pressure difference) at a target value by adapting the circulation pump pressures, incl. tutorial WorstPointPressureDropController.ipynb.
+- [CHANGED] The STANET converter now uses temperature-dependent viscosity for water.
+  Hydraulic results may change when water networks are re-imported.
 
 [0.xx.x] - unreleased
 -------------------------------
