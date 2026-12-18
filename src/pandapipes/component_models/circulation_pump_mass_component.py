@@ -11,6 +11,7 @@ from pandapipes.component_models.component_toolbox import (
     register_circ_pump_node_continuity, register_circ_pump_slack_equations,
 )
 from pandapipes.component_models.junction_component import Junction
+from pandapipes.enums import PhysDomain
 from pandapipes.idx_branch import IdxBranch
 from pandapipes.pf.derivative_calculation import calculate_derivatives_branch_thermal
 from pandapipes.pf.internals_toolbox import get_to_nodes_corrected
@@ -70,10 +71,11 @@ class CirculationPumpMass(CirculationPump):
         )))
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode):
-        if mode == "hydraulics":
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry,
+                           domain: PhysDomain):
+        if domain == PhysDomain.HYD:
             cls._register_hydraulic_equations(net, branch_pit, node_pit, sys_idx, registry)
-        elif mode == "heat_transfer":
+        elif domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod

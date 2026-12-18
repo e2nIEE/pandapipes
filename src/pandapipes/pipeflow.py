@@ -8,6 +8,7 @@ from pandapipes.pf.pipeflow_setup import (
 
 )
 from pandapipes.pf.result_extraction import extract_all_results
+from pandapipes.enums import SimMode
 
 try:
     import pandaplan.core.pplog as logging
@@ -50,7 +51,7 @@ def pipeflow(net, **kwargs):
 
     execute_pipeflow(net)
 
-    extract_all_results(net)
+    extract_all_results(net, SimMode(get_net_option(net, "sim_mode")))
 
 
 def  init_pipeflow(net, **kwargs):
@@ -67,10 +68,10 @@ def  init_pipeflow(net, **kwargs):
     initialize_pit(net)
 
 def execute_pipeflow(net):
-    calculation_mode = get_net_option(net, "mode")
-    calculate_hydraulics = calculation_mode in ["hydraulics", "sequential"]
-    calculate_heat = calculation_mode in ["heat", "sequential"]
-    calculate_bidrect = calculation_mode == "bidirectional"
+    sim_mode = SimMode(get_net_option(net, "sim_mode"))
+    calculate_hydraulics = sim_mode in {SimMode.HYD, SimMode.SEQ}
+    calculate_heat = sim_mode in {SimMode.HEAT, SimMode.SEQ}
+    calculate_bidrect = sim_mode == SimMode.BIDIR
 
     if not (calculate_hydraulics | calculate_heat | calculate_bidrect):
         raise UserWarning("No proper calculation mode chosen.")

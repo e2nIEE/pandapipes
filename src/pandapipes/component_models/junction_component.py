@@ -17,6 +17,8 @@ from pandapipes.pf.derivative_calculation import calculate_derivatives_node_ther
 from pandapipes.pf.system_index import PitEntries, ComponentEquations, ThermVarEq
 from pandapipes.pf.pipeflow_setup import add_table_lookup, get_table_number, \
     get_lookup, get_net_option, is_transient_warm_start
+from pandapipes.enums import SimMode, PhysDomain
+
 from pandapipes.properties.fluids import Fluid, get_fluid
 from pandapipes.properties.properties_toolbox import water_saturation_temperature_k
 
@@ -102,8 +104,9 @@ class Junction(NodeComponent):
             )))
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode) -> None:
-        if mode == "heat_transfer":
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry,
+                           domain: PhysDomain) -> None:
+        if domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod
@@ -161,20 +164,20 @@ class Junction(NodeComponent):
         return ["p_bar", "t_k"], True
 
     @classmethod
-    def extract_results(cls, net, options, branch_results, mode):
-        """Extract certain results.
+    def extract_results(cls, net, options, branch_results, sim_mode: SimMode):
+        """
+        Class method to extract pipeflow results from the internal structure into the results table.
 
-        :param mode:
-        :type mode:
         :param net: The pandapipes network
         :type net: pandapipesNet
-        :param options:
-        :type options:
-        :param branch_results:
-        :type branch_results:
-        :param mode:
-        :type mode:
+        :param options: pipeflow options
+        :type options: dict
+        :param branch_results: important branch results
+        :type branch_results: dict
+        :param sim_mode: Simulation mode determining which results to extract.
+        :type sim_mode: SimMode
         :return: No Output.
+        :rtype: None
         """
         res_table = net["res_" + cls.table_name()]
 
@@ -191,7 +194,7 @@ class Junction(NodeComponent):
         f, t = get_lookup(net, "node", "from_to")[cls.table_name()]
         junction_pit = net["_pit"]["node"][f:t, :]
 
-        if mode in ["hydraulics", "sequential", "bidirectional"]:
+        if sim_mode in {SimMode.HYD, SimMode.SEQ, SimMode.BIDIR}:
             junctions_connected_hydraulic = get_lookup(net, "node", "active_hydraulics")[f:t]
 
             if np.any(junction_pit[junctions_connected_hydraulic, IdxNode.PINIT] < 0):
@@ -203,7 +206,7 @@ class Junction(NodeComponent):
         fluid = get_fluid(net)
         if isinstance(fluid, Fluid) and fluid.name == "water" and fluid.fluid_type == "liquid":
             active_junctions = get_lookup(net, "node", "active_hydraulics")[f:t]
-            if mode != "hydraulics":
+            if sim_mode != SimMode.HYD:
                 active_junctions = active_junctions & get_lookup(net, "node", "active_heat_transfer")[f:t]
 
             active_pit = junction_pit[active_junctions]
