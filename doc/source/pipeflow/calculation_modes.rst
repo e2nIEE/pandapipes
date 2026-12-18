@@ -34,8 +34,8 @@ variations are very small.
 The user has to decide if these assumptions are suitable for his purposes. In future, pandapipes
 will be extended in order to make sure that calculated temperatures also effect hydraulic fluid
 properties. To activate temperature calculation, the pipe flow option "mode" has to be set
-to "sequential", "bidirectional" or "heat". If heat is chosen, the user has to provide a solution vector of the hydraulics calculation manually.
-
+to "sequential", "bidirectional" or "heat". For mode="heat", first run successful hydraulic pipeflow on the same network.
+The thermal calculation reuses the hydraulic results stored in that network.
 
 Hydraulic calculations for incompressible media
 ===================================================================
