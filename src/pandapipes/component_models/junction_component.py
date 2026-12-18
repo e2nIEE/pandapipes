@@ -10,7 +10,8 @@ from numpy import dtype
 
 from pandapipes.component_models.abstract_models.node_models import NodeComponent
 from pandapipes.component_models.component_toolbox import (
-    build_pit_entries, p_correction_height_air, get_thermal_options,
+    build_pit_entries,
+    p_correction_height_air,
 )
 from pandapipes.idx_node import IdxNode
 from pandapipes.pf.derivative_calculation import calculate_derivatives_node_thermal
@@ -111,7 +112,7 @@ class Junction(NodeComponent):
         node_pit_old = net["_active_old_pit"]["node"]
 
         fn_node, dfn_dt = calculate_derivatives_node_thermal(
-            net, branch_pit, node_pit, node_pit_old, get_thermal_options(net)
+            net, branch_pit, node_pit, node_pit_old
         )
 
         stagnant = np.where(dfn_dt != 0)[0].astype(np.int32)

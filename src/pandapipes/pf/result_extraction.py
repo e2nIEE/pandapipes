@@ -1,9 +1,10 @@
 import numpy as np
 
+from pandapipes import _backend
 from pandapipes.constants import NORMAL_PRESSURE, NORMAL_TEMPERATURE
 from pandapipes.idx_branch import IdxBranch
 from pandapipes.idx_node import IdxNode
-from pandapipes.pf.internals_toolbox import _sum_by_group, branch_area
+from pandapipes.pf.internals_toolbox import branch_area
 from pandapipes.pf.pipeflow_setup import get_table_number, get_lookup, get_net_option
 from pandapipes.properties.fluids import get_fluid
 from pandapipes.properties.properties_toolbox import get_branch_real_density
@@ -41,16 +42,26 @@ def extract_all_results(net):
     node_pit = net["_pit"]["node"]
     branch_results = get_basic_branch_results(net, branch_pit, node_pit)
     if get_fluid(net).is_gas:
-        if get_net_option(net, "use_numba"):
-            v_gas_from, v_gas_to, v_gas_mean, p_abs_from, p_abs_to, p_abs_mean, normfactor_from, \
-                normfactor_to, normfactor_mean = get_branch_results_gas_numba(
-                net, branch_pit, node_pit, branch_results['from_nodes'], branch_results['to_nodes'],
-                branch_results['v_mps'], branch_results['p_from'], branch_results['p_to'])
-        else:
-            v_gas_from, v_gas_to, v_gas_mean, p_abs_from, p_abs_to, p_abs_mean, normfactor_from, \
-                normfactor_to, normfactor_mean = get_branch_results_gas(
-                net, branch_pit, node_pit, branch_results['from_nodes'], branch_results['to_nodes'],
-                branch_results['v_mps'], branch_results['p_from'], branch_results['p_to'])
+        (
+            v_gas_from,
+            v_gas_to,
+            v_gas_mean,
+            p_abs_from,
+            p_abs_to,
+            p_abs_mean,
+            normfactor_from,
+            normfactor_to,
+            normfactor_mean,
+        ) = _backend.get_branch_results_gas(
+            net,
+            branch_pit,
+            node_pit,
+            branch_results["from_nodes"],
+            branch_results["to_nodes"],
+            branch_results["v_mps"],
+            branch_results["p_from"],
+            branch_results["p_to"],
+        )
         gas_branch_results = {
             "v_gas_from": v_gas_from, "v_gas_to": v_gas_to, "v_gas_mean": v_gas_mean,
             "p_from": branch_results['p_from'], "p_to": branch_results['p_to'], "p_abs_from": p_abs_from,
@@ -231,10 +242,12 @@ def extract_branch_results_with_internals(net, branch_results, table_name,
         if len(res_mean) > 0:
             # results that relate to the whole branch and shall be averaged (by summing up all
             # values and dividing by number of internal sections)
-            use_numba = get_net_option(net, "use_numba")
-            res = _sum_by_group(use_numba, idx_pit, np.ones_like(idx_pit),
-                                comp_connected.astype(np.int32),
-                                *[branch_results[rn[1]][f:t] for rn in res_mean])
+            res = _backend.sum_by_group(
+                idx_pit,
+                np.ones_like(idx_pit),
+                comp_connected.astype(np.int32),
+                *[branch_results[rn[1]][f:t] for rn in res_mean],
+            )
             connected_ind = res[2] > 0.99
             num_internals = res[1][connected_ind]
 
@@ -244,9 +257,9 @@ def extract_branch_results_with_internals(net, branch_results, table_name,
             for i, (res_name, entry) in enumerate(res_mean_hydraulics):
                 res_table[res_name].values[pt] = res[i + 3][connected_ind] / num_internals
         if len(res_branch) > 0:
-            use_numba = get_net_option(net, "use_numba")
-            _, sections, connected_sum = _sum_by_group(use_numba, idx_pit, np.ones_like(idx_pit),
-                                comp_connected.astype(np.int32))
+            _, sections, connected_sum = _backend.sum_by_group(
+                idx_pit, np.ones_like(idx_pit), comp_connected.astype(np.int32)
+            )
             connected_ind = connected_sum > 0.99
             indices_last_section = (np.cumsum(sections) - 1).astype(int)[connected_ind]
             # hint: idx_pit[placement_table] should result in the indices as ordered in the table

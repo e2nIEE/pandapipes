@@ -4,11 +4,12 @@
 
 import numpy as np
 from numpy import dtype
+
+from pandapipes import _backend
 from pandapipes.component_models.abstract_models.node_element_models import NodeElementComponent
 from pandapipes.component_models.component_toolbox import get_component_array
 from pandapipes.idx_node import IdxNode
-from pandapipes.pf.internals_toolbox import _sum_by_group
-from pandapipes.pf.pipeflow_setup import get_lookup, get_net_option
+from pandapipes.pf.pipeflow_setup import get_lookup
 from pandapipes.pf.system_index import PitEntries, PitWriteMode, ComponentEquations, HydVarEq
 from pandapipes.pf.derivative_calculation import calculate_load_hydraulic
 
@@ -69,8 +70,9 @@ class ConstFlow(NodeElementComponent):
         helper = loads.in_service.values * loads.scaling.values * cls.sign()
         mf = np.nan_to_num(loads.mdot_kg_per_s.values)
         mass_flow_loads = mf * helper
-        juncts, loads_sum = _sum_by_group(get_net_option(net, "use_numba"), loads.junction.values,
-                                          mass_flow_loads)
+        juncts, loads_sum = _backend.sum_by_group(
+            loads.junction.values, mass_flow_loads
+        )
         junction_idx_lookups = get_lookup(net, "node", "index")[
             cls.get_connected_node_type().table_name()]
         index = junction_idx_lookups[juncts].astype(np.int32)

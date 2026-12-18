@@ -8,8 +8,10 @@ from numpy import dtype
 from pandapipes.component_models import (get_fluid, BranchWOInternalsComponent, get_component_array,
                                          standard_branch_wo_internals_result_lookup)
 from pandapipes.component_models.component_toolbox import (
-    build_pit_entries, get_thermal_options, register_node_hydraulic_equation,
-    register_node_thermal_equation, register_branch_thermal_equation,
+    build_pit_entries,
+    register_node_hydraulic_equation,
+    register_node_thermal_equation,
+    register_branch_thermal_equation,
 )
 from pandapipes.component_models.junction_component import Junction
 from pandapipes.idx_branch import IdxBranch
@@ -250,8 +252,10 @@ class HeatConsumer(BranchWOInternalsComponent):
             b_pit[mask_mf_tr, IdxBranch.QEXT] = cp[mask_mf_tr] * b_pit[mask_mf_tr, IdxBranch.MDOTINIT] * (t_in - t_out)
 
 
-        fnt, dfnt_dt, dfnt_dtout, fb, dfb_dt, dfb_dtout = calculate_derivatives_branch_thermal(
-            net, branch_pit[f:t], node_pit, branch_pit_old[f:t], get_thermal_options(net)
+        fnt, dfnt_dt, dfnt_dtout, fb, dfb_dt, dfb_dtout = (
+            calculate_derivatives_branch_thermal(
+                net, branch_pit[f:t], node_pit, branch_pit_old[f:t]
+            )
         )
 
         fn = get_from_nodes_corrected(b_pit).astype(np.int32)

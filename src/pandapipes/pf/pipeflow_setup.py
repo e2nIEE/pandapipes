@@ -8,6 +8,7 @@ import numpy as np
 from pandapower.auxiliary import ppException
 from scipy.sparse import coo_matrix, csgraph
 
+from pandapipes import _backend
 from pandapipes.idx_branch import IdxBranch
 from pandapipes.idx_node import IdxNode
 from pandapipes.properties.fluids import get_fluid
@@ -297,13 +298,8 @@ def init_options(net, **kwargs):
     for k in keys_to_exclude:
         opts.pop(k, None)
 
-    if not numba_installed:
-        if opts["use_numba"]:
-            logger.info(
-                "numba is not installed. Install numba first before you set the 'use_numba'"
-                " flag to True. The pipeflow will be performed without numba speedup.",
-            )
-        opts["use_numba"] = False
+    _backend.use_backend("numba" if opts["use_numba"] else "numpy")
+    opts.pop("use_numba")
     opts["fluid"] = get_fluid(net).name
     _mode_check(opts)
     _get_friction_factor_model(opts)

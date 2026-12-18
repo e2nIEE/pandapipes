@@ -7,8 +7,10 @@ from numpy import dtype
 
 from pandapipes.component_models.abstract_models.circulation_pump import CirculationPump
 from pandapipes.component_models.component_toolbox import (
-    build_pit_entries, get_thermal_options, register_node_thermal_equation,
-    register_circ_pump_node_continuity, register_circ_pump_slack_equations,
+    build_pit_entries,
+    register_node_thermal_equation,
+    register_circ_pump_node_continuity,
+    register_circ_pump_slack_equations,
 )
 from pandapipes.component_models.junction_component import Junction
 from pandapipes.idx_branch import IdxBranch
@@ -119,7 +121,7 @@ class CirculationPumpMass(CirculationPump):
         branch_idx = np.arange(f, t, dtype=np.int32)
         branch_pit_old = net["_active_old_pit"]["branch"]
         fnt, dfnt_dt, dfnt_dtout, _, _, _ = calculate_derivatives_branch_thermal(
-            net, branch_pit[f:t], node_pit, branch_pit_old[f:t], get_thermal_options(net)
+            net, branch_pit[f:t], node_pit, branch_pit_old[f:t]
         )
 
         b_pit = branch_pit[f:t]
