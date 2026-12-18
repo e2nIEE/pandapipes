@@ -130,12 +130,12 @@ def element_junction_tuples(include_node_elements=True, include_branch_elements=
             ejts.update([(elm, "junction")])
 
     if include_branch_elements:
-        branch_elements = [(tbl, comp.from_to_node_cols()) for tbl, comp in all_tables.items()
+        branch_elements = [(tbl, comp.from_to_node_col_tuples()) for tbl, comp in all_tables.items()
                            if issubclass(comp, BranchComponent) and tbl not in move_elements["b2n"]]
-        branch_elements += [(me, all_tables[me].from_to_node_cols())
+        branch_elements += [(me, all_tables[me].from_to_node_col_tuples())
                             for me in move_elements["n2b"] if me in all_tables.keys()]
-        for elm, from_to_cols in branch_elements:
-            ejts.update([(elm, from_to_cols[0]), (elm, from_to_cols[1])])
+        for elm, edges in branch_elements:
+            ejts.update((elm, col) for edge in edges for col in edge)
 
     branch_tables = [br[0] for br in branch_elements]
     if include_res_elements:
