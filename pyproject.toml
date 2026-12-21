@@ -1,10 +1,10 @@
 [build-system]
-requires = ["build", "wheel", "setuptools"]
+requires = ["build", "wheel", "setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "pandapipes"
-version = "0.19.0.post2"  # File format version '__format_version__' is tracked in __init__.py
+version = "0.19.0.post3"  # File format version '__format_version__' is tracked in __init__.py
 authors=[
     { name = "Simon Ruben Drauz-Mauel", email = "simon.ruben.drauz-mauel@iee.fraunhofer.de" },
     { name = "Daniel Lohmeier", email = "daniel.lohmeier@retoflow.de" },
@@ -13,7 +13,8 @@ authors=[
 ]
 description = "A pipeflow calculation tool that complements pandapower in the simulation of multi energy grids"
 readme = "README.rst"
-license = { file = "LICENSE" }
+license = "BSD-3-Clause"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 classifiers = [
     "Development Status :: 5 - Production/Stable",
@@ -21,7 +22,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "Intended Audience :: Education",
     "Intended Audience :: Science/Research",
-    "License :: OSI Approved :: BSD License",
     "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python",
