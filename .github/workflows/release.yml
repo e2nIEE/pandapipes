@@ -26,19 +26,19 @@ jobs:
     # Steps represent a sequence of tasks that will be executed as part of the job
     steps:
       # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       # Sets up python3
-      - uses: actions/setup-python@v4
+      - uses: actions/setup-python@v7
         with:
-          python-version: '3.10'
+          python-version: '3.13'
       # Installs and upgrades pip, installs twine and other packages for the release-process
       - name: Install dependencies
         run: |
           # Upgrade pip
           python3 -m pip install --upgrade pip
-          # Install twine
-          python3 -m pip install build setuptools wheel twine
+          # Install twine; readme-renderer/docutils match the versions PyPI renders the description with
+          python3 -m pip install build setuptools wheel twine "readme-renderer>=46" "docutils>=0.23"
 
       # Upload to TestPyPI
       - name: Build and Upload to TestPyPI
@@ -78,7 +78,7 @@ jobs:
         os:  [ ubuntu-latest, windows-latest ]
     steps:
       - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v4
+        uses: actions/setup-python@v7
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install dependencies
