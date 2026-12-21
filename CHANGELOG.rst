@@ -1,5 +1,21 @@
 Change Log
 =============
+[0.19.0] - 20xx-xx-xx
+-------------------------------
+- [ADDED] ``WorstPointPressureDropController`` for district heating networks. It keeps the pressure difference at the worst point (heat consumer with the lowest pressure difference) at a target value by adapting the circulation pump pressures, incl. tutorial ``WorstPointPressureDropController.ipynb`` (#711)
+- [ADDED] branch components can connect more than two junctions via the new ``BranchComponent.from_to_node_col_tuples`` (one (from, to) column pair per edge). Graph creation, generic geodata, ``element_junction_tuples``, reindexing and subnet selection consider all pairs. Components implement either ``from_to_node_cols`` or ``from_to_node_col_tuples``, the other one is derived (#893)
+- [ADDED] hook ``Component.couple_connectivity`` for components whose branches depend on each other: after each connectivity search a component can switch off further branches and slack nodes, the search is repeated until nothing changes (#893)
+- [ADDED] warning if the water temperature exceeds the boiling point at a junction, incl. ``water_saturation_temperature_k`` (IAPWS-IF97) in ``properties_toolbox`` (#882)
+- [ADDED] ``Fluid.get_normal_compressibility`` and ``FluidPropertyLinear(..., is_k_factor=False)`` to distinguish compressibility factors from K-factors (#880)
+- [CHANGED] renamed the branch pit column ``IdxBranch.ALPHA`` to ``IdxBranch.U`` (overall heat transfer coefficient); code accessing ``IdxBranch.ALPHA`` has to be adapted (#720)
+- [CHANGED] completed renaming of ``alpha_w_per_m2k`` to ``u_w_per_m2k`` in the stored example and test networks, the STANET converter and the documentation (#720)
+- [CHANGED] documented that the gas heat capacities (methane, air, hydrogen) are isobaric values at 1 bar absolute and independent of pressure (#892)
+- [CHANGED] clarified the pressure units of the junction parameters and results in the documentation (#879)
+- [FIXED] the real gas density ignored the compressibility at normal conditions (Z_n). Densities, pressure drops and norm factors of gas networks change slightly (e.g. approx. 0.2 % in density for H-gas); STANET gas fluids, whose compressibility already is a K-factor, are unaffected (#880)
+- [FIXED] flow-return connections were considered active if their ``ACTIVE`` flag was set, even if a component had switched the branch off; the connectivity search now uses the active branch lookup (#893)
+- [FIXED] scaling of the flow control symbol in plots (#881)
+- [FIXED] in-service tests did not detect a wrongly set convergence flag after failed runs (#884)
+
 [0.18.0] - 2026-11-16
 -------------------------------
 - [CHANGED] `FrictionFactorModel` now exposes `compute_lambda_and_dlambda_dre(k_over_D, re)` instead of `compute_lambda_and_dlambda_dm(k_over_D, re, m)`
