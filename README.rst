@@ -1,6 +1,6 @@
 .. image:: https://www.pandapipes.org/images/pandapipes_color.svg
    :target: https://www.pandapipes.org
-   :width: 300em
+   :width: 300
    :alt: logo
 
 |

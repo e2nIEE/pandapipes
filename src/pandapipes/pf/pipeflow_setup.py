@@ -677,10 +677,26 @@ def identify_active_nodes_branches(net, slack_mask, active_node_lookup=None, act
     nodes_connected = active_node_lookup
     branches_connected = active_branch_lookup
     if get_net_option(net, "check_connectivity"):
-        slacks = np.where(slack_mask & nodes_connected)[0]
-        nodes_connected, branches_connected = perform_connectivity_search(
-            net, node_pit, branch_pit, slacks, nodes_connected, branches_connected
-        )
+        active_nodes, active_branches = nodes_connected, branches_connected
+        slack_mask = slack_mask & active_nodes
+        while True:
+            nodes_connected, branches_connected = perform_connectivity_search(
+                net, node_pit, branch_pit, np.where(slack_mask)[0], active_nodes, active_branches
+            )
+            # components may couple their branches (see Component.couple_connectivity); every
+            # round takes something out, so the loop ends
+            changed = False
+            for comp in net["component_list"]:
+                coupled = comp.couple_connectivity(net, nodes_connected, branches_connected)
+                if coupled is None:
+                    continue
+                branches_off, slack_nodes_off = coupled
+                if np.any(branches_off & active_branches) or np.any(slack_nodes_off & slack_mask):
+                    active_branches = active_branches & ~branches_off
+                    slack_mask = slack_mask & ~slack_nodes_off
+                    changed = True
+            if not changed:
+                break
 
     if np.all(~nodes_connected):
         raise PipeflowNotConverged(" All nodes are set out of service. Probably they are not supplied."
@@ -692,14 +708,15 @@ def identify_active_nodes_branches(net, slack_mask, active_node_lookup=None, act
 def perform_connectivity_search(net, node_pit, branch_pit, slack_nodes, active_node_lookup,
                                 active_branch_lookup):
     connect = branch_pit[:, IdxBranch.FLOW_RETURN_CONNECT].astype(bool)
-    active_branch_lookup = active_branch_lookup & ~connect
     nodes_connected, branches_connected = _connectivity(
-        net, branch_pit, node_pit, active_branch_lookup, active_node_lookup, slack_nodes
+        net, branch_pit, node_pit, active_branch_lookup & ~connect, active_node_lookup,
+        slack_nodes
     )
     from_nodes = branch_pit[:, IdxBranch.FROM_NODE].astype(np.int32)
     to_nodes = branch_pit[:, IdxBranch.TO_NODE].astype(np.int32)
-    branch_active = branch_pit[:, IdxBranch.ACTIVE].astype(bool)
-    active = nodes_connected[from_nodes] & nodes_connected[to_nodes] & branch_active
+    # active_branch_lookup also excludes branches switched off by components (e.g. a
+    # heat exchanger whose primary side is unsupplied), not only the ACTIVE column
+    active = nodes_connected[from_nodes] & nodes_connected[to_nodes] & active_branch_lookup
     branches_connected[connect & active] = True
     return nodes_connected, branches_connected
 
