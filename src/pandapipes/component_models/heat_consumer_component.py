@@ -20,6 +20,7 @@ from pandapipes.pf.derivative_calculation import calculate_derivatives_branch_th
 from pandapipes.pf.result_extraction import extract_branch_results_without_internals
 from pandapipes.pf.system_index import ComponentEquations, EqWriteMode, HydVarEq, PitEntries
 from pandapipes.properties.properties_toolbox import get_branch_cp
+from pandapipes.enums import SimMode, PhysDomain
 
 try:
     import pandaplan.core.pplog as logging
@@ -143,10 +144,11 @@ class HeatConsumer(BranchWOInternalsComponent):
         component_pits[cls.table_name()] = consumer_array
 
     @classmethod
-    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry, mode) -> None:
-        if mode == "hydraulics":
+    def register_equations(cls, net, branch_pit, node_pit, sys_idx, registry,
+                           domain: PhysDomain) -> None:
+        if domain == PhysDomain.HYD:
             cls._register_hydraulic_equations(net, branch_pit, node_pit, sys_idx, registry)
-        elif mode == "heat_transfer":
+        elif domain == PhysDomain.HEAT:
             cls._register_thermal_equations(net, branch_pit, node_pit, sys_idx, registry)
 
     @classmethod
@@ -159,7 +161,7 @@ class HeatConsumer(BranchWOInternalsComponent):
         fn = b_pit[:, IdxBranch.FROM_NODE].astype(np.int32)
         tn = b_pit[:, IdxBranch.TO_NODE].astype(np.int32)
 
-        consumer_array = get_component_array(net, cls.table_name(), mode='hydraulics')
+        consumer_array = get_component_array(net, cls.table_name(), domain=PhysDomain.HYD)
 
         # variables
         mdot_col  = sys_idx.idx(HydVarEq.MDOTINIT, branch_idx)
@@ -232,7 +234,7 @@ class HeatConsumer(BranchWOInternalsComponent):
         branch_pit_old = net["_active_old_pit"]["branch"]
 
         b_pit = branch_pit[f:t]
-        consumer_array = get_component_array(net, cls.table_name(), mode='heat_transfer')
+        consumer_array = get_component_array(net, cls.table_name(), domain=PhysDomain.HEAT)
 
         # preparation
         mask_mf_dt = consumer_array[:, cls.MODE] == cls.MF_DT
@@ -293,24 +295,25 @@ class HeatConsumer(BranchWOInternalsComponent):
         return output, True
 
     @classmethod
-    def extract_results(cls, net, options, branch_results, mode):
-        """Extract heat consumer results from the pipeflow internal structure.
+    def extract_results(cls, net, options, branch_results, sim_mode: SimMode):
+        """
+        Class method to extract pipeflow results from the internal structure into the results table.
 
-        :param net:
-        :type net:
-        :param options:
-        :type options:
-        :param branch_results:
-        :type branch_results:
-        :param mode:
-        :type mode:
-        :return:
-        :rtype:
+        :param net: The pandapipes network
+        :type net: pandapipesNet
+        :param options: pipeflow options
+        :type options: dict
+        :param branch_results: important branch results
+        :type branch_results: dict
+        :param sim_mode: Simulation mode determining which results to extract.
+        :type sim_mode: SimMode
+        :return: No Output.
+        :rtype: None
         """
         required_results_hyd, required_results_ht = standard_branch_wo_internals_result_lookup(net)
 
         extract_branch_results_without_internals(net, branch_results, required_results_hyd, required_results_ht,
-            cls.table_name(), mode)
+            cls.table_name(), sim_mode)
 
         node_pit = net['_pit']['node']
         branch_pit = net['_pit']['branch']
