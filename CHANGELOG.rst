@@ -1,5 +1,11 @@
 Change Log
 =============
+[0.x.x] - 20xx-xx-xx
+-------------------------------
+- [ADDED] ``SimMode`` and ``PhysDomain`` enums to distinguish simulation modes from physical domains (#738)
+- [CHANGED] pipeflow option ``mode`` is stored internally as ``sim_mode`` (a ``SimMode`` member); the public ``mode`` keyword is still accepted and converted for backward compatibility (#738)
+- [CHANGED] ``register_equations`` last argument renamed from ``mode`` to ``domain`` (``PhysDomain``), and ``extract_results`` receives ``sim_mode`` (``SimMode``) (#738)
+
 [0.19.0] - 20xx-xx-xx
 -------------------------------
 - [ADDED] ``WorstPointPressureDropController`` for district heating networks. It keeps the pressure difference at the worst point (heat consumer with the lowest pressure difference) at a target value by adapting the circulation pump pressures, incl. tutorial ``WorstPointPressureDropController.ipynb`` (#711)
