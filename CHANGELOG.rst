@@ -5,6 +5,8 @@ Change Log
 - [ADDED] ``SimMode`` and ``PhysDomain`` enums to distinguish simulation modes from physical domains (#738)
 - [CHANGED] pipeflow option ``mode`` is stored internally as ``sim_mode`` (a ``SimMode`` member); the public ``mode`` keyword is still accepted and converted for backward compatibility (#738)
 - [CHANGED] ``register_equations`` last argument renamed from ``mode`` to ``domain`` (``PhysDomain``), and ``extract_results`` receives ``sim_mode`` (``SimMode``) (#738)
+- [ADDED] ``RegimeAwareFrictionModel`` which dispatches each Reynolds number to one of three regimes: laminar (``Laminar``, ``64 / Re``), transitional (``hermite_log`` by default, ``smoothstep`` as alternative) and turbulent (``Colebrook`` by default). All models and the thresholds (``re_lam=2000``, ``re_turb=4000``) are configurable (#877)
+- [ADDED] ``Laminar`` friction factor model, the transition strategies ``hermite_log`` and ``smoothstep``, and the public ``TransitionStrategy`` protocol for custom strategies (#877)
 
 [0.19.0] - 20xx-xx-xx
 -------------------------------
