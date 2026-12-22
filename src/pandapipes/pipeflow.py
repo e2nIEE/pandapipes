@@ -51,7 +51,7 @@ def pipeflow(net, **kwargs):
 
     execute_pipeflow(net)
 
-    extract_all_results(net, SimMode(get_net_option(net, "sim_mode")))
+    extract_all_results(net)
 
 
 def  init_pipeflow(net, **kwargs):

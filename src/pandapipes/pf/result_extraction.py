@@ -26,17 +26,16 @@ NODE_TINIT = IdxNode.TINIT
 NODE_PAMB = IdxNode.PAMB
 
 
-def extract_all_results(net, sim_mode: SimMode):
+def extract_all_results(net):
     """Extract results from branch pit and node pit and write them to the different tables of the net,\
     as defined by the component models.
 
     :param net: pandapipes net for which to extract results into net.res_xy
     :type net: pandapipesNet
-    :param sim_mode: Simulation mode determining which results to extract.
-    :type sim_mode: SimMode
     :return: No output
 
     """
+    sim_mode = SimMode(get_net_option(net, "sim_mode"))
     branch_pit = net["_pit"]["branch"]
     node_pit = net["_pit"]["node"]
     branch_results = get_basic_branch_results(net, branch_pit, node_pit)
