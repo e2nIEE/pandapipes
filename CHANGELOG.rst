@@ -7,6 +7,8 @@ Change Log
 - [CHANGED] ``register_equations`` last argument renamed from ``mode`` to ``domain`` (``PhysDomain``), and ``extract_results`` receives ``sim_mode`` (``SimMode``) (#738)
 - [ADDED] ``RegimeAwareFrictionModel`` which dispatches each Reynolds number to one of three regimes: laminar (``Laminar``, ``64 / Re``), transitional (``hermite_log`` by default, ``smoothstep`` as alternative) and turbulent (``Colebrook`` by default). All models and the thresholds (``re_lam=2000``, ``re_turb=4000``) are configurable (#877)
 - [ADDED] ``Laminar`` friction factor model, the transition strategies ``hermite_log`` and ``smoothstep``, and the public ``TransitionStrategy`` protocol for custom strategies (#877)
+- [FIXED] ``fuse_junctions``, ``drop_junctions``, ``drop_elements_at_junctions`` and ``select_subnet`` mistook the pipe index of valves connected to pipes (``et="pi"``) for a junction index, so that these valves were connected to another pipe, dropped or missing in the subnet
+- [FIXED] ``drop_pipes`` also drops the valves connected to the pipes (``et="pi"``)
 
 [0.19.0] - 20xx-xx-xx
 -------------------------------
