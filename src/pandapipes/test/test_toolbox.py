@@ -350,6 +350,90 @@ def test_fuse_junctions(create_net_changed_indices):
             assert np.all(net[comp][col] == junctions.replace({j2: j1}))
 
 
+@pytest.fixture
+def net_with_pipe_valve():
+    """
+    Line of junctions 0 - 4 with a closed valve (et = "pi") between junction 1 and pipe 4. The index
+    of this pipe is also the index of a junction to which the valve is not connected.
+    """
+    net = pandapipes.create_empty_network(fluid="water")
+    pandapipes.create_junctions(net, 5, pn_bar=5, tfluid_k=293)
+    pandapipes.create_ext_grid(net, 0, p_bar=5, t_k=293)
+    for from_junction, to_junction, index in [(0, 1, 10), (1, 2, 4), (2, 3, 12), (3, 4, 13)]:
+        pandapipes.create_pipe_from_parameters(net, from_junction, to_junction, length_km=0.1,
+                                               inner_diameter_mm=100, k_mm=0.1, index=index)
+    pandapipes.create_valve(net, junction=1, element=4, et="pi", inner_diameter_mm=100,
+                            opened=False)
+    pandapipes.create_sink(net, 1, mdot_kg_per_s=1)
+    pandapipes.create_sink(net, 4, mdot_kg_per_s=1)
+    return net
+
+
+def test_fuse_junctions_pipe_valve(net_with_pipe_valve):
+    net = net_with_pipe_valve
+    pandapipes.fuse_junctions(net, 3, 4)
+    assert net.valve.at[0, "element"] == 4
+
+    pandapipes.fuse_junctions(net, 0, 1)
+    assert net.valve.at[0, "junction"] == 0
+    assert net.valve.at[0, "element"] == 4
+
+
+def test_drop_junctions_pipe_valve(net_with_pipe_valve):
+    net = net_with_pipe_valve
+    # the valve is connected to pipe 4, not to junction 4
+    pandapipes.drop_junctions(net, [4])
+    assert list(net.pipe.index) == [10, 4, 12]
+    assert list(net.valve.index) == [0]
+
+    # junction 2 is the other end of pipe 4 -> the valve is dropped along with the pipe
+    pandapipes.drop_junctions(net, [2])
+    assert list(net.pipe.index) == [10]
+    assert net.valve.empty
+
+
+def test_drop_pipes_pipe_valve(net_with_pipe_valve):
+    net = net_with_pipe_valve
+    ju_valve = pandapipes.create_valve(net, 0, 4, et="ju", inner_diameter_mm=100)
+    pandapipes.pipeflow(net)
+    pandapipes.drop_pipes(net, [4])
+    assert list(net.valve.index) == [ju_valve]
+    assert list(net.res_valve.index) == [ju_valve]
+    pandapipes.pipeflow(net)
+
+
+def test_select_subnet_pipe_valve(net_with_pipe_valve):
+    net = net_with_pipe_valve
+    pandapipes.pipeflow(net)
+
+    subnet = pandapipes.select_subnet(net, net.junction.index)
+    assert list(subnet.valve.index) == [0]
+    pandapipes.pipeflow(subnet)
+    # the closed valve still separates junctions 2 - 4 from the external grid
+    assert np.array_equal(subnet.res_junction.p_bar.isnull(), [False, False, True, True, True])
+
+    # junction 4 is not selected, but pipe 4 is
+    subnet = pandapipes.select_subnet(net, [0, 1, 2, 3], include_results=True)
+    assert list(subnet.valve.index) == [0]
+    assert list(subnet.res_valve.index) == [0]
+
+    # junction 4 is selected, but pipe 4 is not
+    subnet = pandapipes.select_subnet(net, [0, 1, 4])
+    assert list(subnet.pipe.index) == [10]
+    assert subnet.valve.empty
+
+
+def test_select_subnet_valves_without_pipes():
+    net = pandapipes.create_empty_network(fluid="water")
+    pandapipes.create_junctions(net, 3, pn_bar=5, tfluid_k=293)
+    pandapipes.create_valve(net, 0, 1, et="ju", inner_diameter_mm=100)
+    pandapipes.create_valve(net, 1, 2, et="ju", inner_diameter_mm=100)
+    net = pandapipes.select_subnet(net, net.junction.index, remove_unused_components=True)
+    assert "pipe" not in net
+    subnet = pandapipes.select_subnet(net, [0, 1])
+    assert list(subnet.valve.index) == [0]
+
+
 def test_create_continuous_index(create_net_changed_indices):
     net = copy.deepcopy(create_net_changed_indices)
     junction_index, previous_junctions = get_junction_indices(net)

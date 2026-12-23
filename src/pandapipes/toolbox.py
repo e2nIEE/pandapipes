@@ -151,6 +151,29 @@ def element_junction_tuples(include_node_elements=True, include_branch_elements=
     return ejts
 
 
+def _is_connected_to_junctions(net, element, column, junctions):
+    """Checks for each row of net[element] whether the given column refers to one of the junctions.
+
+    The column "element" of the valve table contains pipe indices for valves with et = "pi". These
+    must not be mistaken for junction indices.
+
+    :param net: pandapipes network
+    :type net: pandapipesNet
+    :param element: name of the element table
+    :type element: str
+    :param column: name of a junction column as provided by element_junction_tuples
+    :type column: str
+    :param junctions: junction indices to look for
+    :type junctions: Iterable
+    :return: boolean mask with the index of net[element]
+    :rtype: pandas.Series
+    """
+    connected = net[element][column].isin(junctions)
+    if element == "valve" and column == "element":
+        connected &= net[element]["et"] == "ju"
+    return connected
+
+
 def pp_elements(junction=True, include_node_elements=True, include_branch_elements=True,
                 include_res_elements=False, net=None):
     """Provides a list of all pandapipes elements belonging to the desired element types.
@@ -353,7 +376,7 @@ def fuse_junctions(net, j1, j2, drop=True):
     j2 = set(j2) - {j1} if isinstance(j2, Iterable) else [j2]
 
     for element, value in element_junction_tuples(net=net):
-        i = net[element][net[element][value].isin(j2)].index
+        i = net[element][_is_connected_to_junctions(net, element, value, j2)].index
         net[element].loc[i, value] = j1
 
     if drop:
@@ -390,6 +413,14 @@ def select_subnet(net, junctions, include_results=False, keep_everything_else=Fa
                       set([v[0] for v in comp_tuples])}
     for comp_tbl, junc_rows in comp_junc_rows.items():
         isin_all = np.all([net[comp_tbl][jr].isin(junctions) for jr in junc_rows], axis=0)
+        if comp_tbl == "valve" and (net["valve"]["et"] == "pi").any():
+            # valves at pipes are part of the subnet if their junction and their pipe are selected
+            selected_pipes = net["pipe"].index[np.all(
+                [net["pipe"][jr].isin(junctions) for jr in comp_junc_rows["pipe"]], axis=0)]
+            isin_all = np.where(net["valve"]["et"] == "pi",
+                                net["valve"]["junction"].isin(junctions)
+                                & net["valve"]["element"].isin(selected_pipes),
+                                isin_all)
         p2[comp_tbl] = net[comp_tbl][isin_all]
 
     if include_results:
@@ -461,8 +492,9 @@ def drop_elements_at_junctions(net, junctions, node_elements=True, branch_elemen
     """
     for element, column in element_junction_tuples(node_elements, branch_elements,
                                                    include_res_elements=False, net=net):
-        if any(net[element][column].isin(junctions)):
-            eid = net[element][net[element][column].isin(junctions)].index
+        connected = _is_connected_to_junctions(net, element, column, junctions)
+        if any(connected):
+            eid = net[element][connected].index
             if element == 'pipe':
                 drop_pipes(net, eid)
             # elif element == 'trafo' or element == 'trafo3w':
@@ -480,7 +512,7 @@ def drop_elements_at_junctions(net, junctions, node_elements=True, branch_elemen
 
 
 def drop_pipes(net, pipes):
-    """Deletes all pipes and their geodata in the given list of indices.
+    """Deletes all pipes, their geodata and the valves connected to them.
 
     :param net: pandapipes network
     :type net: pandapipesNet
@@ -494,6 +526,13 @@ def drop_pipes(net, pipes):
     if "res_pipe" in net.keys():
         res_pipes = net.res_pipe.index.intersection(pipes)
         net["res_pipe"].drop(res_pipes, inplace=True)
+    # drop valves which are connected to the pipes
+    if "valve" in net:
+        valves = net["valve"].index[(net["valve"]["et"] == "pi") &
+                                    net["valve"]["element"].isin(pipes)]
+        net["valve"].drop(valves, inplace=True)
+        if "res_valve" in net.keys():
+            net["res_valve"].drop(net["res_valve"].index.intersection(valves), inplace=True)
     logger.info("dropped %d pipes" % len(list(pipes)))
 
 
