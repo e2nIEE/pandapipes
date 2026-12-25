@@ -440,6 +440,30 @@ def test_pit_extraction():
                     ))
 
 
+def test_split_pipe():
+    net = nw.simple_gas_networks.gas_tcross1()
+    net_org = net.deepcopy()
+    split_id = 0
+    p = 0.3
+    new_pipe, new_junc = pandapipes.split_pipe(net, split_id, p)
+    assert net.pipe.at[new_pipe, "length_km"] == net_org.pipe.at[split_id, "length_km"] * (1 - p)
+    assert net.pipe.at[split_id, "length_km"] == net_org.pipe.at[split_id, "length_km"] * p
+
+def test_split_pipe_multiple():
+    net = nw.simple_gas_networks.gas_tcross1()
+    net_org = net.deepcopy()
+    split_id = 0
+    new_pipes, new_juncs = pandapipes.split_pipe(net, split_id, [1/3, 2/3])
+
+    assert len(new_pipes) == 2 and len(new_juncs) == 2
+    ids = [split_id] + new_pipes
+    assert np.isclose(net.pipe.loc[ids, "length_km"].sum(),
+                      net_org.pipe.at[split_id, "length_km"])
+    assert np.allclose(net.pipe.loc[ids, "length_km"],
+                       net_org.pipe.at[split_id, "length_km"] / 3)
+    assert len(net.pipe) == len(net_org.pipe) + 2
+    assert len(net.junction) == len(net_org.junction) + 2
+
 def runpp_with_mark(net, **kwargs):
     pandapower.runpp(net, **kwargs)
     net['mark'] = "runpp"
