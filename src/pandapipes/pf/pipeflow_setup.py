@@ -188,10 +188,9 @@ def get_lookup(net, pit_type="node", lookup_type="index"):
 def set_user_pf_options(net, reset=False, **kwargs):
     """Set the "user_pf_options" dictionary for net.
 
-    These options overrule net._internal_options once they are added to net. These options are
-    used in configuration of load flow calculation. At the same time, user-defined arguments for
-    `pandapipes.pipeflow()` always have a higher priority. To remove user_pf_options, set
-    "reset = True" and provide no additional arguments.
+    Stored options override the library defaults. Options passed directly to
+    ``pipeflow()`` take precedence for that run. Use ``reset=True`` to clear
+    previously stored options before applying any new ones.
 
     :param net: pandapipes network for which to create user options
     :type net: pandapipesNet
@@ -223,20 +222,18 @@ def init_options(net, **kwargs):
     - **max_iter_therm** (int): 10 - If the thermal simulation is terminated after a
       certain amount of iterations, this is the number of iterations.
 
-    - **tol_p** (float): 1e-4 - The relative tolerance for the pressure. A result is
-      accepted if the relative error is smaller than this factor.
+    - **tol_p** (float): 1e-5 - Tolerance for the maximum absolute pressure change
+      between iterations, in bar.
 
-    - **tol_m** (float): 1e-4 - The relative tolerance for the velocity. A result is
-      accepted if the relative error is smaller than this factor.
+    - **tol_m** (float): 1e-5 - Tolerance for the maximum absolute mass flow change
+      between iterations, in kg/s.
 
-    - **tol_T** (float): 1e-4 - The relative tolerance for the temperature. A result is
-      accepted if the relative error is smaller than this factor.
+    - **tol_T** (float): 1e-3 - Tolerance for the maximum absolute temperature change
+      between iterations, in K.
 
-    - **tol_res** (float): 1e-3 - The relative tolerance for the residual. A result is
-      accepted if the relative error is smaller than this factor.
+    - **tol_res** (float): 1e-3 - Tolerance for the maximum absolute equation residual.
 
-    - **ambient_temperature** (float): 293.0 - The assumed ambient temperature for the
-      calculation of the barometric formula
+    - **ambient_temperature** (float): 293.15 - Default ambient temperature in K.
 
     - **friction_model** (FrictionFactorModel): ``pp.Nikuradse()`` - The friction model
       used to compute the Darcy-Weisbach friction factor :math:`\lambda`. See
@@ -268,6 +265,22 @@ def init_options(net, **kwargs):
 
     - **use_numba** (bool): True - If True, use numba for more efficient internal
       calculations
+
+    - **max_iter_bidirect** (int): 10 - Maximum number of bidirectional solver iterations.
+
+    - **calc_compression_power** (bool): True - Include pump power in the result table.
+
+    - **transient** (bool): False - Enable transient heat transfer calculations.
+
+    - **dt** (float or None): None - Time step in seconds for transient calculations.
+
+    - **rerun** (bool): True - Allow components to request a repeat of the solver run.
+
+    - **max_iter_colebrook** (int): 10 - Maximum number of iterations when using
+      ``friction_model="colebrook"``.
+
+    - **tolerance_colebrook** (float): 1e-4 - Convergence tolerance when using
+      ``friction_model="colebrook"``.
 
     :param net: The pandapipesNet for which the options are initialized
     :type net: pandapipesNet
