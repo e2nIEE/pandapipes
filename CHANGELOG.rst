@@ -2,6 +2,7 @@ Change Log
 =============
 [0.x.x] - 20xx-xx-xx
 -------------------------------
+- [FIXED] Accept a NumPy array of coordinate pairs per pipe in ``create_pipes`` and ``create_pipes_from_parameters``.
 - [ADDED] ``SimMode`` and ``PhysDomain`` enums to distinguish simulation modes from physical domains (#738)
 - [CHANGED] pipeflow option ``mode`` is stored internally as ``sim_mode`` (a ``SimMode`` member); the public ``mode`` keyword is still accepted and converted for backward compatibility (#738)
 - [CHANGED] ``register_equations`` last argument renamed from ``mode`` to ``domain`` (``PhysDomain``), and ``extract_results`` receives ``sim_mode`` (``SimMode``) (#738)
