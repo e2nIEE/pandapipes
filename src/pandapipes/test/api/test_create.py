@@ -488,6 +488,17 @@ def test_create_pipes(create_empty_net):
     assert net.pipe.at[p[1], "text_k"] == 274
 
 
+def test_create_pipes_numpy_geodata(create_empty_net):
+    net = create_empty_net
+    j = pandapipes.create_junctions(net, 3, pn_bar=5, tfluid_k=293)
+    coords = np.array([[[0, 0], [100, 0]], [[100, 0], [100, 100]]])
+    pipes = pandapipes.create_pipes_from_parameters(
+        net, j[:-1], j[1:], length_km=0.1, inner_diameter_mm=50, geodata=coords
+    )
+    for pipe, expected in zip(pipes, coords):
+        np.testing.assert_array_equal(net.pipe_geodata.at[pipe, "coords"], expected)
+
+
 def test_create_pipes_raise_except(create_empty_net):
     net = copy.deepcopy(create_empty_net)
     j1 = pandapipes.create_junction(net, 3, 273)

@@ -2040,7 +2040,7 @@ def _add_multiple_branch_geodata(net, table, geodata, index):
         df["coords"] = [geodata] * len(index)
     else:
         # geodata is multiple lists of coordinates
-        df["coords"] = geodata
+        df["coords"] = list(geodata) if isinstance(geodata, np.ndarray) else geodata
 
     net[geo_table] = pd.concat([net[geo_table],df], sort=False)
 
