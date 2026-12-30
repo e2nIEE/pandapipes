@@ -2,6 +2,7 @@ Change Log
 =============
 [0.x.x] - 20xx-xx-xx
 -------------------------------
+- [FIXED] ``calc_medium_pressure_with_derivative`` (both NumPy and Numba implementations) now factors out ``(p0 - p1)`` to avoid catastrophic cancellation at near-equal pressures and returns the exact ``0.5`` partial derivatives at ``p0 == p1`` instead of ``(1, -1)``
 - [ADDED] ``SimMode`` and ``PhysDomain`` enums to distinguish simulation modes from physical domains (#738)
 - [CHANGED] pipeflow option ``mode`` is stored internally as ``sim_mode`` (a ``SimMode`` member); the public ``mode`` keyword is still accepted and converted for backward compatibility (#738)
 - [CHANGED] ``register_equations`` last argument renamed from ``mode`` to ``domain`` (``PhysDomain``), and ``extract_results`` receives ``sim_mode`` (``SimMode``) (#738)

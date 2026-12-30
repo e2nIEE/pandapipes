@@ -234,25 +234,27 @@ def derivatives_node_thermal_np(node_pit, branch_pit,
 
 def calc_medium_pressure_with_derivative_np(p_init_i_abs, p_init_i1_abs):
     val = 2 / 3
-    p_m = p_init_i_abs.copy()
-    der_p_m = np.ones_like(p_init_i_abs)
-    der_p_m1 = np.ones_like(p_init_i_abs) * (-1)
-    p_differs = p_init_i_abs != p_init_i1_abs
+    p_sum = p_init_i_abs + p_init_i1_abs
+    p_m = np.zeros_like(p_init_i_abs, dtype=np.float64)
+    der_p_m = np.full_like(p_init_i_abs, 0.5, dtype=np.float64)
+    der_p_m1 = np.full_like(p_init_i_abs, 0.5, dtype=np.float64)
+    nonzero = p_sum != 0
 
-    if not np.any(p_differs):
+    if not np.any(nonzero):
         return p_m, der_p_m, der_p_m1
 
-    p_sq = p_init_i_abs[p_differs] ** 2
-    p1_sq = p_init_i1_abs[p_differs] ** 2
-    diff_p_sq = p_sq - p1_sq
-    diff_p_sq_div = np.divide(1, diff_p_sq)
-    diff_p_cub = p_init_i_abs[p_differs] ** 3 - p_init_i1_abs[p_differs] ** 3
-    factor = diff_p_sq_div ** 2 * val
+    p0 = p_init_i_abs[nonzero]
+    p1 = p_init_i1_abs[nonzero]
+    inv_sum = np.divide(1.0, p_sum[nonzero])
+    alpha = p0 * inv_sum
+    beta = p1 * inv_sum
 
-    p_m[p_differs] = val * diff_p_cub * diff_p_sq_div
-    der_p_m[p_differs] = (3 * p_sq * diff_p_sq - 2 * p_init_i_abs[p_differs] * diff_p_cub) * factor
-    der_p_m1[p_differs] = (-3 * p1_sq * diff_p_sq + 2 * p_init_i1_abs[p_differs] * diff_p_cub) \
-                          * factor
+    # Factor out (p0 - p1) from (2/3) * (p0**3 - p1**3) / (p0**2 - p1**2)
+    # to avoid catastrophic cancellation near p0 == p1 and match the exact
+    # limit p_m = p, dp_m/dp0 = dp_m/dp1 = 1/2 at p0 == p1.
+    p_m[nonzero] = val * (p0 + p1 - p0 * beta)
+    der_p_m[nonzero] = val * alpha * (1.0 + beta)
+    der_p_m1[nonzero] = val * beta * (1.0 + alpha)
 
     return p_m, der_p_m, der_p_m1
 
