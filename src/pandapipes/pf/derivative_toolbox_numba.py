@@ -290,22 +290,25 @@ def derivatives_node_thermal_numba(node_pit, branch_pit,
 
     return fn, dfn_dt
 
+
 @jit((float64[:], float64[:]), nopython=True, cache=False)
 def calc_medium_pressure_with_derivative_numba(p_init_i_abs, p_init_i1_abs):
-    p_m = p_init_i_abs.copy()
-    der_p_m = np.ones_like(p_init_i_abs)
-    der_p_m1 = der_p_m * (-1)
-    val = 2 / 3
+    # numpy twin: derivative_toolbox.calc_medium_pressure_with_derivative_np
+    p_m = np.zeros_like(p_init_i_abs, dtype=np.float64)
+    der_p_m = np.full_like(p_init_i_abs, 0.5, dtype=np.float64)
+    der_p_m1 = np.full_like(p_init_i_abs, 0.5, dtype=np.float64)
+    val = 2.0 / 3.0
     for i in range(p_init_i_abs.shape[0]):
-        if p_init_i_abs[i] != p_init_i1_abs[i]:
-            diff_p_sq = p_init_i_abs[i] ** 2 - p_init_i1_abs[i] ** 2
-            diff_p_sq_div = np.divide(1, diff_p_sq)
-            diff_p_cub = p_init_i_abs[i] ** 3 - p_init_i1_abs[i] ** 3
-            p_m[i] = val * diff_p_cub * diff_p_sq_div
-            der_p_m[i] = (3 * p_init_i_abs[i] ** 2 * diff_p_sq - 2 * p_init_i_abs[i] * diff_p_cub) \
-                * diff_p_sq_div ** 2 * val
-            der_p_m1[i] = (-3 * p_init_i1_abs[i] ** 2 * diff_p_sq
-                           + 2 * p_init_i1_abs[i] * diff_p_cub) * diff_p_sq_div ** 2 * val
+        p0 = p_init_i_abs[i]
+        p1 = p_init_i1_abs[i]
+        p_sum = p0 + p1
+        if p_sum != 0.0:
+            inv_sum = 1.0 / p_sum
+            alpha = p0 * inv_sum
+            beta = p1 * inv_sum
+            p_m[i] = val * (p0 + p1 - p0 * beta)
+            der_p_m[i] = val * alpha * (1.0 + beta)
+            der_p_m1[i] = val * beta * (1.0 + alpha)
     return p_m, der_p_m, der_p_m1
 
 
