@@ -21,7 +21,7 @@ from pandapipes.pf.internals_toolbox import branch_area, get_from_nodes_correcte
 from pandapipes.pf.pipeflow_setup import get_fluid, get_lookup, get_net_option, get_table_number, \
     is_transient_warm_start
 from pandapipes.pf.result_extraction import extract_branch_results_with_internals, \
-    extract_branch_results_without_internals
+    extract_branch_results_without_internals, get_branch_end_temperatures
 from pandapipes.pf.system_index import BaseSystemIndex, PitEntries
 from pandapipes.enums import SimMode, PhysDomain
 
@@ -357,21 +357,26 @@ class Pipe(BranchWInternalsComponent):
                 p_to = node_pit[to_nodes, IdxNode.PAMB] + node_pit[to_nodes, IdxNode.PINIT]
                 p_mean = np.where(p_from == p_to, p_from, 2 / 3 * (p_from ** 3 - p_to ** 3) / (p_from ** 2 - p_to ** 2))
                 normal_z = fluid.get_normal_compressibility()
-                factor = (NORMAL_PRESSURE * node_pit[m_nodes, IdxNode.TINIT] / (NORMAL_TEMPERATURE * normal_z))
+                if SimMode(get_net_option(net, "sim_mode")) == SimMode.HYD:
+                    # outlet temperatures are not calculated, the nodes have the interpolated ones
+                    t_from, t_to = node_pit[from_nodes, IdxNode.TINIT], node_pit[to_nodes, IdxNode.TINIT]
+                else:
+                    t_from, t_to = get_branch_end_temperatures(node_pit, from_nodes, to_nodes,
+                                                               pipe_pit[m_nodes, IdxBranch.TOUTINIT],
+                                                               pipe_pit[m_nodes, IdxBranch.FROM_NODE_T_SWITCHED])
+                t_mean = (t_from + t_to) / 2
+                factor = NORMAL_PRESSURE / (NORMAL_TEMPERATURE * normal_z)
 
                 args_from, args_to, args_mean = [p_from], [p_to], [p_mean]
                 if (hasattr(fluid.all_properties["compressibility"], "allow_2d")
                         and fluid.all_properties["compressibility"].allow_2d):
-                    # TODO: this is only allowed without temperature calculation (assumed for gases)
-                    t_from = node_pit[from_nodes, IdxNode.TINIT]
-                    t_to = node_pit[to_nodes, IdxNode.TINIT]
                     args_from.append(t_from)
                     args_to.append(t_to)
-                    args_mean.append((t_from + t_to) / 2)
+                    args_mean.append(t_mean)
 
-                normfactor_mean = factor * fluid.get_compressibility(*args_mean) / p_mean
-                normfactor_from = factor * fluid.get_compressibility(*args_from) / p_from
-                normfactor_to = factor * fluid.get_compressibility(*args_to) / p_to
+                normfactor_mean = factor * t_mean * fluid.get_compressibility(*args_mean) / p_mean
+                normfactor_from = factor * t_from * fluid.get_compressibility(*args_from) / p_from
+                normfactor_to = factor * t_to * fluid.get_compressibility(*args_to) / p_to
 
                 v_pipe_data_mean = v_pipe_data * normfactor_mean
                 v_pipe_data_from = v_pipe_data * normfactor_from

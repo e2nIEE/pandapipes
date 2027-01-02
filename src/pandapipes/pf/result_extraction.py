@@ -15,14 +15,10 @@ except ImportError:
     from pandapower.pf.no_numba import jit
 
 # numba's nopython mode can't type IdxBranch/IdxNode as globals (they're classes, see
-# pandapipes.idx.IndexMeta, not plain ints/modules) - bind the columns get_pressures_numba/
-# get_gas_vel_numba need as plain module-level ints, same fix as
-# pandapipes.pf.derivative_toolbox_numba, and reference these bare names inside those two
-# @jit(nopython=True) functions instead of the class attribute. Every other (non-jitted) function
-# in this module keeps using IdxBranch.X/IdxNode.X normally.
-BRANCH_FROM_NODE = IdxBranch.FROM_NODE
-BRANCH_TOUTINIT = IdxBranch.TOUTINIT
-NODE_TINIT = IdxNode.TINIT
+# pandapipes.idx.IndexMeta, not plain ints/modules) - bind the column get_pressures_numba needs as a
+# plain module-level int, same fix as pandapipes.pf.derivative_toolbox_numba, and reference this bare
+# name inside that @jit(nopython=True) function instead of the class attribute. Every other (non-jitted)
+# function in this module keeps using IdxBranch.X/IdxNode.X normally.
 NODE_PAMB = IdxNode.PAMB
 
 
@@ -82,6 +78,32 @@ def get_basic_branch_results(net, branch_pit, node_pit):
     return branch_results
 
 
+def get_branch_end_temperatures(node_pit, from_nodes, to_nodes, t_outlet, switched):
+    """Temperatures at the from and at the to end of the branches.
+
+    The gas enters a branch with the temperature of the node it comes from and leaves it with the
+    outlet temperature TOUTINIT. If the flow is reversed (FROM_NODE_T_SWITCHED), the inlet is at the
+    to node and the outlet is at the from node.
+
+    :param node_pit: The node pit
+    :type node_pit: np.ndarray
+    :param from_nodes: from nodes of the branches
+    :type from_nodes: np.ndarray
+    :param to_nodes: to nodes of the branches
+    :type to_nodes: np.ndarray
+    :param t_outlet: outlet temperatures of the branches (column TOUTINIT)
+    :type t_outlet: np.ndarray
+    :param switched: whether the flow is reversed (column FROM_NODE_T_SWITCHED)
+    :type switched: np.ndarray
+    :return: t_from, t_to
+    :rtype: tuple[np.ndarray, np.ndarray]
+    """
+    switched = switched.astype(np.bool_)
+    t_from = np.where(switched, t_outlet, node_pit[from_nodes, IdxNode.TINIT])
+    t_to = np.where(switched, node_pit[to_nodes, IdxNode.TINIT], t_outlet)
+    return t_from, t_to
+
+
 def get_branch_results_gas(net, branch_pit, node_pit, from_nodes, to_nodes, v_mps, p_from, p_to):
     p_abs_from = node_pit[from_nodes, IdxNode.PAMB] + p_from
     p_abs_to = node_pit[to_nodes, IdxNode.PAMB] + p_to
@@ -92,10 +114,8 @@ def get_branch_results_gas(net, branch_pit, node_pit, from_nodes, to_nodes, v_mp
                        / (p_abs_from[mask] ** 2 - p_abs_to[mask] ** 2)
 
     fluid = get_fluid(net)
-    switched_t = branch_pit[:, IdxBranch.FROM_NODE_T_SWITCHED].astype(np.bool_)
-    t_from = node_pit[from_nodes, IdxNode.TINIT]
-    t_from[switched_t] = node_pit[to_nodes[switched_t], IdxNode.TINIT]
-    t_to = branch_pit[:, IdxBranch.TOUTINIT]
+    t_from, t_to = get_branch_end_temperatures(node_pit, from_nodes, to_nodes, branch_pit[:, IdxBranch.TOUTINIT],
+                                               branch_pit[:, IdxBranch.FROM_NODE_T_SWITCHED])
     tm = (t_from + t_to) / 2
     numerator_from = NORMAL_PRESSURE * t_from / NORMAL_TEMPERATURE
     numerator_to = NORMAL_PRESSURE * t_to / NORMAL_TEMPERATURE
@@ -120,12 +140,10 @@ def get_branch_results_gas_numba(net, branch_pit, node_pit, from_nodes, to_nodes
                                                            p_from, p_to)
 
     fluid = get_fluid(net)
+    t_from, t_to = get_branch_end_temperatures(node_pit, from_nodes, to_nodes, branch_pit[:, IdxBranch.TOUTINIT],
+                                               branch_pit[:, IdxBranch.FROM_NODE_T_SWITCHED])
     args_from, args_to, args_mean = [p_abs_from], [p_abs_to], [p_abs_mean]
     if hasattr(fluid.all_properties["compressibility"], "allow_2d"):
-        switched_t = branch_pit[:, IdxBranch.FROM_NODE_T_SWITCHED].astype(np.bool_)
-        t_from = node_pit[from_nodes, IdxNode.TINIT]
-        t_from[switched_t] = node_pit[to_nodes[switched_t], IdxNode.TINIT]
-        t_to = branch_pit[:, IdxBranch.TOUTINIT]
         args_from.append(t_from)
         args_to.append(t_to)
         args_mean.append((t_from + t_to) / 2)
@@ -136,7 +154,7 @@ def get_branch_results_gas_numba(net, branch_pit, node_pit, from_nodes, to_nodes
     comp_mean = fluid.get_compressibility(*args_mean) / normal_z
 
     v_gas_from, v_gas_to, v_gas_mean, normfactor_from, normfactor_to, normfactor_mean = \
-        get_gas_vel_numba(node_pit, branch_pit, comp_from, comp_to, comp_mean, p_abs_from, p_abs_to,
+        get_gas_vel_numba(t_from, t_to, comp_from, comp_to, comp_mean, p_abs_from, p_abs_to,
                           p_abs_mean, v_mps)
 
     return v_gas_from, v_gas_to, v_gas_mean, p_abs_from, p_abs_to, p_abs_mean, normfactor_from, \
@@ -160,17 +178,14 @@ def get_pressures_numba(node_pit, from_nodes, to_nodes, v_mps, p_from, p_to):
 
 
 @jit(nopython=True)
-def get_gas_vel_numba(node_pit, branch_pit, comp_from, comp_to, comp_mean, p_abs_from, p_abs_to,
+def get_gas_vel_numba(t_from, t_to, comp_from, comp_to, comp_mean, p_abs_from, p_abs_to,
                       p_abs_mean, v_mps):
     v_gas_from, v_gas_to, v_gas_mean, normfactor_from, normfactor_to, normfactor_mean = \
         [np.empty_like(v_mps) for _ in range(6)]
-    from_nodes = branch_pit[:, BRANCH_FROM_NODE].astype(np.int32)
     for i in range(len(v_mps)):
-        t_from = node_pit[from_nodes[i], NODE_TINIT]
-        t_to = branch_pit[i, BRANCH_TOUTINIT]
-        tm = (t_from + t_to) / 2
-        numerator_from = np.divide(NORMAL_PRESSURE * t_from, NORMAL_TEMPERATURE)
-        numerator_to = np.divide(NORMAL_PRESSURE * t_to, NORMAL_TEMPERATURE)
+        tm = (t_from[i] + t_to[i]) / 2
+        numerator_from = np.divide(NORMAL_PRESSURE * t_from[i], NORMAL_TEMPERATURE)
+        numerator_to = np.divide(NORMAL_PRESSURE * t_to[i], NORMAL_TEMPERATURE)
         numerator = np.divide(NORMAL_PRESSURE * tm, NORMAL_TEMPERATURE)
         normfactor_from[i] = np.divide(numerator_from * comp_from[i], p_abs_from[i])
         normfactor_to[i] = np.divide(numerator_to * comp_to[i], p_abs_to[i])

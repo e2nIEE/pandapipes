@@ -23,6 +23,8 @@ Change Log
 - [FIXED] flow-return connections were considered active if their ``ACTIVE`` flag was set, even if a component had switched the branch off; the connectivity search now uses the active branch lookup (#893)
 - [FIXED] scaling of the flow control symbol in plots (#881)
 - [FIXED] in-service tests did not detect a wrongly set convergence flag after failed runs (#884)
+- [FIXED] gas velocities and norm factors of branches with reversed flow used the temperature of the wrong end (or of one end twice with numba) if the temperature changes along the branch
+- [FIXED] ``Pipe.get_internal_results`` calculated the gas velocities with the temperatures of unrelated nodes
 
 [0.18.0] - 2026-11-16
 -------------------------------
