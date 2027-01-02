@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 import pandapipes
+from pandapipes.component_models import Pipe
 from pandapipes.properties.fluids import _add_fluid_to_net
 import copy
 
@@ -170,3 +171,62 @@ def test_zero_flow_pipes(use_numba):
     pandapipes.pipeflow(net, mode='bidirectional', iter=5, use_numba=use_numba)
     assert net.res_pipe.t_outlet_k.at[1] == 293.15
     assert net.res_junction.t_k.at[2] == 293.15
+
+@pytest.mark.parametrize("fluid", ["hgas", "methane"])
+@pytest.mark.parametrize("sections", [1, 6])
+def test_gas_velocity_of_reversed_pipe(use_numba, fluid, sections):
+    """
+    The gas cools down along the pipe. A pipe that is drawn against the flow has to get the same
+    velocities as the pipe drawn with the flow, with from and to exchanged.
+    """
+    res, internal = [], []
+    for from_junction, to_junction in [(0, 1), (1, 0)]:
+        net = pandapipes.create_empty_network("net", fluid=fluid)
+        pandapipes.create_junctions(net, 2, pn_bar=5, tfluid_k=293.15)
+        pandapipes.create_ext_grid(net, 0, p_bar=5, t_k=353.15, type="pt")
+        pandapipes.create_sink(net, 1, mdot_kg_per_s=0.5)
+        pandapipes.create_pipe_from_parameters(net, from_junction, to_junction, 2., 200., k_mm=.1, sections=sections,
+                                               u_w_per_m2k=5, text_k=283.15)
+        pandapipes.pipeflow(net, mode="sequential", use_numba=use_numba)
+        res.append(net.res_pipe.loc[0])
+        if sections > 1:
+            internal.append(Pipe.get_internal_results(net, [0]))
+
+    along, against = res
+    assert along.t_from_k - along.t_outlet_k > 20
+    for end, other_end in [("from", "to"), ("to", "from")]:
+        # the pressures of the two networks differ slightly, so the velocities do, too
+        assert np.isclose(along[f"normfactor_{end}"], against[f"normfactor_{other_end}"], rtol=5e-3)
+        assert np.isclose(along[f"v_{end}_m_per_s"], -against[f"v_{other_end}_m_per_s"], rtol=5e-3)
+    # by definition the norm factor is proportional to T / p
+    ratio = (along.t_from_k / (along.p_from_bar + 1.01325)) / (along.t_to_k / (along.p_to_bar + 1.01325))
+    assert along.normfactor_to > 0
+    assert np.isclose(along.normfactor_from / along.normfactor_to, ratio, rtol=1e-2)
+    assert np.isclose(along.v_mean_m_per_s, -against.v_mean_m_per_s, rtol=5e-3)
+
+    if sections > 1:
+        along, against = internal
+        for end, other_end in [("FROM", "TO"), ("TO", "FROM"), ("MEAN", "MEAN")]:
+            assert np.allclose(along[f"VINIT_{end}"][:, 1], -against[f"VINIT_{other_end}"][::-1, 1], rtol=5e-3)
+        # the first and the last section end where the pipe ends
+        assert np.isclose(along["VINIT_FROM"][0, 1], res[0].v_from_m_per_s)
+        assert np.isclose(along["VINIT_TO"][-1, 1], res[0].v_to_m_per_s)
+
+
+def test_internal_gas_velocity_without_heat_transfer(use_numba):
+    """
+    Without a temperature calculation the temperatures of the junctions are interpolated along the
+    pipe. The velocity at the end of a section is the velocity at the start of the next one.
+    """
+    net = pandapipes.create_empty_network("net", fluid="hgas")
+    pandapipes.create_junction(net, pn_bar=5, tfluid_k=353.15)
+    pandapipes.create_junction(net, pn_bar=5, tfluid_k=293.15)
+    pandapipes.create_ext_grid(net, 0, p_bar=5, t_k=353.15, type="pt")
+    pandapipes.create_sink(net, 1, mdot_kg_per_s=0.5)
+    pandapipes.create_pipe_from_parameters(net, 0, 1, 2., 200., k_mm=.1, sections=4)
+    pandapipes.pipeflow(net, mode="hydraulics", use_numba=use_numba)
+
+    internal = Pipe.get_internal_results(net, [0])
+    assert np.allclose(internal["VINIT_TO"][:-1, 1], internal["VINIT_FROM"][1:, 1])
+    assert np.isclose(internal["VINIT_FROM"][0, 1], net.res_pipe.v_from_m_per_s.at[0])
+    assert np.isclose(internal["VINIT_TO"][-1, 1], net.res_pipe.v_to_m_per_s.at[0])
